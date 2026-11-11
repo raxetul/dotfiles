@@ -14,7 +14,10 @@
 #      instead of the creating user's primary group. NOT optional —
 #      without it, a second user's `git pull` output would be
 #      unreadable to the first.
-#   5. usermod -aG dotfiles <user>  — for every user named on the
+#   5. git config core.sharedRepository group  — files git creates in .git
+#      (objects, refs, lefthook checksum) become group-writable, so any
+#      member can pull. Skipped when the repo's .git/config is not writable.
+#   6. usermod -aG dotfiles <user>  — for every user named on the
 #      command line (a machine install adds the invoking user; an
 #      attach can add additional users later by re-running with their
 #      name).
@@ -73,6 +76,14 @@ if [ "${DRY_RUN:-0}" = "1" ]; then
     printf '[dry-run] find %s -type d -exec chmod g+s {} +   (%s dirs)\n' "${REPO}" "${n}"
 else
     find "${REPO}" -type d -exec chmod g+s {} +
+fi
+
+say "git core.sharedRepository=group (group-writable .git files)"
+if [ -d "${REPO}/.git" ] && { [ "${DRY_RUN:-0}" = "1" ] || [ -w "${REPO}/.git/config" ]; }; then
+    # --file, not -C: root hitting another user's repo trips "dubious ownership".
+    run git config --file "${REPO}/.git/config" core.sharedRepository group
+else
+    printf '   skipped: %s/.git/config missing or not writable\n' "${REPO}"
 fi
 
 for u in "$@"; do

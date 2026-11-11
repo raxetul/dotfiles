@@ -166,6 +166,14 @@ if [ "${ATTACH}" = "1" ]; then
         exit 1
     fi
 
+    # A repo owned by another user makes git refuse it ("dubious ownership").
+    # Trust it in THIS user's ~/.gitconfig (never --global — see trust-repo.sh).
+    if [ -f "${DOTFILES_DIR}/scripts/trust-repo.sh" ]; then
+        # shellcheck source=scripts/trust-repo.sh
+        . "${DOTFILES_DIR}/scripts/trust-repo.sh"
+        trust_repo "${DOTFILES_DIR}" 0
+    fi
+
     say "attaching to ${DOTFILES_DIR}"
     if [ "${LIGHT}" = "1" ]; then
         exec "${DOTFILES_DIR}/setup.sh" --light

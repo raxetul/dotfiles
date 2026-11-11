@@ -156,6 +156,8 @@ clone_into_shared() {
     if confirm "  git clone ${SRC} -> ${SHARED_ROOT}?"; then
         run git clone --quiet "${SRC}" "${SHARED_ROOT}"
         printf '  cloned fresh: %s -> %s (old checkout left in place)\n' "${SRC}" "${SHARED_ROOT}"
+        # Group-writable .git files so every `dotfiles` member can pull.
+        run git config --file "${SHARED_ROOT}/.git/config" core.sharedRepository group
         post_clone_notes
     else
         printf '  skipped by user — nothing cloned.\n'
