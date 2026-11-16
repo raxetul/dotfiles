@@ -24,15 +24,13 @@ only matching requirements and say so in the header.
 
 ## 2. Set the bar for this project
 
-Read the project's `./CLAUDE.md` for its **type**:
+A project is **personal** unless its `./CLAUDE.md` imports
+`@~/.claude/company/<company>.md`:
 
-- **work** → the Büyütech bar applies. Judge against ASPICE requirement
-  attributes (uniquely identified, atomic, verifiable, unambiguous, free of
-  design detail, traceable both ways) and, where a requirement is
-  safety-related, ISO 26262 wording discipline. Name the criterion you applied.
-- **personal** → same four checks, no ASPICE/ISO framing, no "customer"
-  assumptions.
-- **unknown** → run the analysis, and say which bar you used.
+- **personal** (default) → the four checks below, with no standards framing
+  and no "customer" assumptions.
+- **work** → also apply the "Requirements bar" section of the imported company
+  file. Name the criterion you applied.
 
 ## 3. Report — four separate tables, always all four
 

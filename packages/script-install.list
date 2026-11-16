@@ -14,8 +14,8 @@
 # SECURITY: every line here executes remote code as your user. Pin the
 # installer to the tool's documented command, review it before adding, and
 # prefer installers that land in ~/.local/bin (already on PATH, user-
-# scoped, easy to remove). This is a work machine (TISAX/ISO 27001) — treat
-# additions to this file as you would any `curl | sh`.
+# scoped, easy to remove). Treat additions to this file as you would any
+# `curl | sh`.
 #
 # Format — one tool per line:
 #   <probe-binary>   <installer shell command>

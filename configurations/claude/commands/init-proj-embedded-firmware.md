@@ -1,12 +1,13 @@
 ---
-description: Initialize an MCU/AUTOSAR firmware project — runs the common baseline, then pins MISRA C, ISO 26262 (ASIL-B) awareness, a mockable HAL seam, and no-dynamic-allocation rules into the project's ./CLAUDE.md.
+description: Initialize an MCU firmware project — runs the common baseline, then pins MISRA C, a mockable HAL seam, and no-dynamic-allocation rules into the project's ./CLAUDE.md.
 allowed-tools: Read, Write, Edit, Skill, Bash(git*), Bash(lefthook*), Bash(mkdir*), Bash(ls*), Bash(test*), Bash(cat*)
 ---
 
-Initialize an **embedded / firmware (MCU, AUTOSAR)** project in the
-**current directory**. This is Büyütech's automotive core, so the rules
-carry the applicable-standards context. Follow the pre-CLI-brief +
-confirm-destructive contract, and keep every step idempotent.
+Initialize an **embedded / firmware (MCU)** project in the **current
+directory**. Follow the pre-CLI-brief + confirm-destructive contract, and
+keep every step idempotent. If the project is a work project (its
+`./CLAUDE.md` imports `@~/.claude/company/<company>.md`), also apply that
+file's firmware section.
 
 Procedure:
 
@@ -22,10 +23,6 @@ Procedure:
    - **Coding standard**: MISRA C:2012 (document any deviation with a
      rationale). Static analysis (cppcheck / clang-tidy / a MISRA
      checker) runs in `pre-commit`.
-   - **Safety context**: written under ISO 26262 (target ASIL-B unless
-     stated) and, where relevant, ISO 21448 / ISO 21434 and Classic
-     AUTOSAR. State the assumption; don't bake customer specifics into
-     code comments (TISAX).
    - **No dynamic allocation** after init; bounded, statically sized
      buffers; deterministic timing; feed the watchdog on the intended
      path only.

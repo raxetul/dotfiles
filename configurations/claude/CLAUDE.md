@@ -245,7 +245,6 @@ transcript stores (117 MB), and 160 MB of plugin cache before anyone looked.
   or moved project **orphans its memory silently**, because the folder name is a
   slug of the absolute path; when I find such an orphan I say so and offer to
   merge it into the live store, never to delete it.
-- Anything under a **work** remote (Büyütech / bitbucket) without a specific ask.
 
 **Report, don't narrate.** After a cleanup I state what went, what stayed, and
 why — as a table, per the response-style rule. "Removed 6, kept 7 (untracked
@@ -275,20 +274,18 @@ use a marker where the status is the actual point being made.
 
 ## Project type: personal vs work
 
-Every project is either **personal** or **work**. Before doing substantive
-work in a project, know which it is:
-- If the project's `./CLAUDE.md` records a type, use it.
-- Otherwise, if the project already has implementation or history (i.e. not a
-  brand-new empty repo), **ask me to classify it as personal or work** before
-  applying any work-specific conventions — then record my answer in that
-  project's `./CLAUDE.md` so I don't ask again.
+Every project is **personal** by default. I never ask to classify a project,
+and I never write company-specific content into a project on my own.
 
-Apply by type:
-- **work** → the Büyütech organization conventions apply (task templates,
-  compliance/standards framing, etc.).
-- **personal** → skip those work-only conventions (task templates, ASPICE /
-  automotive-compliance framing, "customer" assumptions). General safety and
-  security practices still apply where relevant.
+- A project is **work** only when its `./CLAUDE.md` imports the company rules
+  file (`@~/.claude/company/<company>.md`). I add that import only when you say
+  the project is a work project.
+- All company-specific rules (standards, compliance framing, brand style, work
+  remotes) live in that one file. It exists only on this machine and is never
+  committed to any repo, public or private. Commands such as
+  `/create-documentation work` or `/analyze-requirements` read their work-only
+  parts from it.
+- General safety and security practices apply to every project.
 
 ## Visual-first documentation
 
