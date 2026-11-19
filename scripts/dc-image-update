@@ -5,7 +5,7 @@
 # service image, lets the user mark each image [P]ull, [R]ecreate or leave
 # it blank, persists the marks next to the scan root, and — on apply —
 # pulls the marked images and recreates only the RUNNING containers that
-# use an image whose digest actually changed.
+# use an older image ID than the tag points to after the pull.
 #
 # Usage: dc-image-update [DIR] [--dry-run] [--yes|-y] [--no-tui] [--help]
 # See `dc-image-update --help` for the full reference (marks, keys, state
@@ -94,7 +94,7 @@ and the script exits (as if 's' had been typed).
 Marks (assigned per image, never per compose service):
   [P]   pull only
   [R]   pull, then recreate every RUNNING container using that image —
-        but only if the pull actually changed the image's digest, and
+        but only those running an older image ID than the tag points to after the pull, and
         recreate targets are the containers docker is actually running
         right now (via `docker ps` + compose labels), not every service
         listed in a compose file.
@@ -928,45 +928,81 @@ image_digest() {
   docker image inspect --format '{{if .RepoDigests}}{{index .RepoDigests 0}}{{else}}{{.Id}}{{end}}' "$img" 2>/dev/null
 }
 
-# Prints "project<TAB>service<TAB>config_files<TAB>working_dir" per running
-# container whose image is exactly $1.
+# Normalizes an image reference for comparison: drops a `docker.io/` and
+# `library/` prefix, and adds `:latest` when there is no tag or digest.
+norm_ref() {
+  local ref="$1"
+  ref="${ref#docker.io/}"
+  ref="${ref#library/}"
+  if [[ "$ref" != *@* && "${ref##*/}" != *:* ]]; then
+    ref+=":latest"
+  fi
+  print -n -- "$ref"
+}
+
+# Prints "project<TAB>service<TAB>config_files<TAB>working_dir<TAB>image_id"
+# per running compose container that uses image $1. Matches on the container's
+# `.Config.Image` (normalized) OR on its image ID equalling the tag's image ID
+# right now. Call this BEFORE the pull: after a pull the tag points to the new
+# image, and `ancestor=` no longer finds containers on the old image ID.
 containers_for_image() {
-  local img="$1" cid proj svc cfgs wd
-  docker ps -q --filter "ancestor=${img}" 2>/dev/null | while IFS= read -r cid; do
+  local img="$1" want tag_id cid line
+  local cimg cid_img proj svc cfgs wd
+  want="$(norm_ref "$img")"
+  tag_id="$(docker image inspect --format '{{.Id}}' "$img" 2>/dev/null)"
+  local fmt='{{.Config.Image}}'$'\t''{{.Image}}'$'\t'
+  fmt+='{{index .Config.Labels "com.docker.compose.project"}}'$'\t'
+  fmt+='{{index .Config.Labels "com.docker.compose.service"}}'$'\t'
+  fmt+='{{index .Config.Labels "com.docker.compose.project.config_files"}}'$'\t'
+  fmt+='{{index .Config.Labels "com.docker.compose.project.working_dir"}}'
+  docker ps -q 2>/dev/null | while IFS= read -r cid; do
     [[ -z "$cid" ]] && continue
-    proj="$(docker inspect "$cid" --format '{{index .Config.Labels "com.docker.compose.project"}}' 2>/dev/null)"
-    svc="$(docker inspect "$cid" --format '{{index .Config.Labels "com.docker.compose.service"}}' 2>/dev/null)"
-    cfgs="$(docker inspect "$cid" --format '{{index .Config.Labels "com.docker.compose.project.config_files"}}' 2>/dev/null)"
-    wd="$(docker inspect "$cid" --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' 2>/dev/null)"
+    line="$(docker inspect "$cid" --format "$fmt" 2>/dev/null)"
+    IFS=$'\t' read -r cimg cid_img proj svc cfgs wd <<<"$line"
     [[ -z "$proj" || -z "$svc" ]] && continue
-    printf '%s\t%s\t%s\t%s\n' "$proj" "$svc" "$cfgs" "$wd"
+    if [[ "$(norm_ref "$cimg")" != "$want" && ( -z "$tag_id" || "$cid_img" != "$tag_id" ) ]]; then
+      continue
+    fi
+    printf '%s\t%s\t%s\t%s\t%s\n' "$proj" "$svc" "$cfgs" "$wd" "$cid_img"
   done
 }
 
-running_targets_display() {
-  local img="$1"
+# Reads targets (from containers_for_image) on stdin. Prints only those whose
+# image ID differs from $1 (the tag's current image ID); with an empty $1 every
+# target is kept.
+stale_targets() {
+  local cur_id="$1" proj svc cfgs wd cid_img
+  while IFS=$'\t' read -r proj svc cfgs wd cid_img; do
+    [[ -z "$proj" ]] && continue
+    [[ -n "$cur_id" && "$cid_img" == "$cur_id" ]] && continue
+    printf '%s\t%s\t%s\t%s\t%s\n' "$proj" "$svc" "$cfgs" "$wd" "$cid_img"
+  done
+}
+
+# Reads targets on stdin; prints "proj(svc,svc); proj(svc)".
+targets_display() {
   local -A proj_services
-  local proj svc cfgs wd
-  while IFS=$'\t' read -r proj svc cfgs wd; do
+  local proj svc cfgs wd cid_img
+  while IFS=$'\t' read -r proj svc cfgs wd cid_img; do
     [[ -z "$proj" ]] && continue
     if (( ${+proj_services[$proj]} )); then
       proj_services[$proj]+=",${svc}"
     else
       proj_services[$proj]="$svc"
     fi
-  done < <(containers_for_image "$img")
+  done
   local p out=()
-  for p in "${(k)proj_services[@]}"; do
+  for p in "${(ko)proj_services[@]}"; do
     out+=("${p}(${proj_services[$p]})")
   done
   print -n -- "${(j:; :)out}"
 }
 
-recreate_image() {
-  local img="$1"
+# Reads targets on stdin and runs `docker compose up -d` per project.
+recreate_targets() {
   local -A proj_services proj_cfgs proj_wd
-  local proj svc cfgs wd
-  while IFS=$'\t' read -r proj svc cfgs wd; do
+  local proj svc cfgs wd cid_img
+  while IFS=$'\t' read -r proj svc cfgs wd cid_img; do
     [[ -z "$proj" ]] && continue
     if (( ${+proj_services[$proj]} )); then
       proj_services[$proj]+=" ${svc}"
@@ -975,16 +1011,11 @@ recreate_image() {
     fi
     proj_cfgs[$proj]="$cfgs"
     proj_wd[$proj]="$wd"
-  done < <(containers_for_image "$img")
-
-  if (( ${#proj_services} == 0 )); then
-    print -n -- "not running, nothing to recreate"
-    return 0
-  fi
+  done
 
   local -a results
   local p out_file
-  for p in "${(k)proj_services[@]}"; do
+  for p in "${(ko)proj_services[@]}"; do
     local -a services=("${(@s: :)proj_services[$p]}")
     local -a f_args=()
     local f
@@ -1009,16 +1040,17 @@ recreate_image() {
 process_one_image() {
   local img="$1" mark="$2" img_w="${3:-30}"
   local pull_status recreate_status="-"
-  local disp_img
+  local disp_img targets=""
   disp_img="$(truncate_image "$img" "$img_w")"
+
+  # Collect running containers BEFORE the pull (see containers_for_image).
+  [[ "$mark" == R ]] && targets="$(containers_for_image "$img")"
 
   if (( OPT_DRY_RUN )); then
     pull_status="would pull"
     if [[ "$mark" == R ]]; then
-      local targets
-      targets="$(running_targets_display "$img")"
       if [[ -n "$targets" ]]; then
-        recreate_status="would recreate if updated: ${targets}"
+        recreate_status="would recreate if image ID differs: $(targets_display <<<"$targets")"
       else
         recreate_status="not running, nothing to recreate"
       fi
@@ -1048,10 +1080,19 @@ process_one_image() {
   if [[ "$mark" == R ]]; then
     if (( failed )); then
       recreate_status="skipped (pull failed)"
-    elif [[ "$pull_status" == "up-to-date" ]]; then
-      recreate_status="up to date, nothing to recreate"
+    elif [[ -z "$targets" ]]; then
+      recreate_status="not running, nothing to recreate"
     else
-      recreate_status="$(recreate_image "$img")"
+      # Recreate every service whose container runs an image ID other than
+      # the one the tag points to now. Covers "updated" and "pulled earlier".
+      local cur_id stale
+      cur_id="$(docker image inspect --format '{{.Id}}' "$img" 2>/dev/null)"
+      stale="$(stale_targets "$cur_id" <<<"$targets")"
+      if [[ -z "$stale" ]]; then
+        recreate_status="up to date, nothing to recreate"
+      else
+        recreate_status="$(recreate_targets <<<"$stale")"
+      fi
     fi
   fi
 
