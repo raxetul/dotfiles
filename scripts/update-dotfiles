@@ -180,6 +180,11 @@ stage_packages_git_pull() {
             *) note "   skipped on user request"; return 0 ;;
         esac
     fi
+    # Shared /opt/dotfiles owned by another user: trust it first, else git
+    # aborts with "dubious ownership". Per-user ~/.gitconfig, never --global.
+    # shellcheck source=scripts/trust-repo.sh
+    . "${REPO_ROOT}/scripts/trust-repo.sh"
+    trust_repo "${REPO_ROOT}" "${DRY_RUN}"
     do_or_say git pull --rebase
 }
 

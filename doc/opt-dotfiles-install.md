@@ -109,6 +109,38 @@ find /opt/dotfiles -type d -exec chmod g+s {} +   # setgid: NOT optional —
 usermod -aG dotfiles <user>
 ```
 
+## `safe.directory` — "detected dubious ownership"
+
+A user who is not the owner of `/opt/dotfiles` gets this error on `git pull`:
+
+```text
+fatal: detected dubious ownership in repository at '/opt/dotfiles'
+```
+
+Git refuses a repo owned by another user. Group membership does not change this.
+The fix is a per-user `safe.directory` entry. `scripts/trust-repo.sh` adds it.
+
+```text
+update-dotfiles (git-pull stage)          install.sh --attach
+            \                                  /
+             +--> trust_repo <repo> ----------+
+                    |
+                    +-- owner is me?              -> skip
+                    +-- already in safe.directory -> skip
+                    +-- --dry-run                 -> print only
+                    +-- else: git config --file ~/.gitconfig --add safe.directory <repo>
+```
+
+| Rule | Reason |
+| --- | --- |
+| Write with `git config --file "${HOME}/.gitconfig"` | The entry stays in this user's file. |
+| 🔴 Never use `git config --global` | With no `~/.gitconfig`, `--global` writes `~/.config/git/config`. That path is a symlink into the shared `configurations/git/gitconfig`. The per-user entry would land in the shared repo. |
+| Idempotent | The helper checks the effective `safe.directory` list (and `*`) first. |
+
+The machine side sets `git config core.sharedRepository group` in `/opt/dotfiles`
+(`scripts/provision-shared-group.sh` and `scripts/migrate-to-opt.sh`). Files that git
+creates in `.git` are then group-writable. It is skipped when `.git/config` is not writable.
+
 ## `scripts/migrate-to-opt.sh` — moving an existing install
 
 ![Migration: dev checkout to /opt/dotfiles](animations/migrate-to-opt.gif)
