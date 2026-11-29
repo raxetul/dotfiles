@@ -9,6 +9,53 @@ claude-rule: "Keep this file in sync whenever configurations/atuin/config.toml c
 atuin replaces the old zsh-histdb and `HISTORY_IGNORE` regex setup. It runs only on the local machine
 (`auto_sync = false`). No data leaves the machine.
 
+## Key map
+
+| Key | Action | Provided by |
+| --- | --- | --- |
+| Ctrl+R | atuin search TUI (full screen). One Enter runs the command. Tab puts it on the line to edit. | `atuin init`, `enter_accept = true` |
+| Up / Down | Step through atuin history in the line. No picker. See "Up and Down widgets". | `atuin-walk-up` / `atuin-walk-down` in `scripts/init-load` |
+| Enter (while stepping) | Selects the command. Stepping ends, the command stays on the line. The next Enter runs it. | `atuin-walk-accept` |
+| Alt+C | Off. | `FZF_ALT_C_COMMAND=""` in `configurations/zsh/exports.sh` |
+| Ctrl+T, `**<Tab>`, `... \| fzf` | fzf, unchanged. | `fzf --zsh` |
+
+Ctrl+R belongs to atuin. fzf does not bind it, for two reasons:
+
+- `FZF_CTRL_R_COMMAND=""` makes `fzf --zsh` and the fzf bash key bindings skip the Ctrl+R binding.
+- In zsh, `scripts/init-load` loads fzf first and atuin second, and binds `^R` to the atuin widget again at the end.
+
+`atuin init` runs with `--disable-up-arrow`. Without it, Up opens an inline TUI. Enter selects there and a second
+Enter runs. The widgets below replace that. In bash, Up and Down keep the readline defaults.
+
+## Up and Down widgets (zsh)
+
+`scripts/init-load` defines the widgets. They are bound in the `emacs` and `viins` keymaps to `^[[A`, `^[OA`
+(Up), `^[[B`, `^[OB` (Down), and `^M`, `^J` (Enter). In `vicmd`, `k` and `j` do the same. `EDITOR=nvim` puts zsh in
+vi mode, so `viins` is the main keymap on this setup.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Idle
+    Idle --> Walking: Up (load list for typed prefix, show newest)
+    Walking --> Walking: Up (older) / Down (newer)
+    Walking --> Idle: Down past newest (typed prefix is restored)
+    Walking --> Selected: Enter (command stays on the line)
+    Walking --> Idle: any edit (line differs from the shown command)
+    Selected --> [*]: Enter (runs the command)
+    Idle --> [*]: Enter (runs the line)
+```
+
+| Step | What happens |
+| --- | --- |
+| First Up | The widget saves the typed text as the prefix. It runs `atuin search --cmd-only --print0 --limit 200 --search-mode prefix --filter-mode global -- "$prefix"` once. The list is newest first. The widget removes duplicates. |
+| Next Up / Down | The widget moves in the list. It sets `BUFFER` and puts the cursor at the end. |
+| Down past the newest | The widget restores the typed prefix. |
+| Enter while stepping | The widget drops the list and keeps the command on the line. It does not run it. |
+| Edit, or a new prompt | The list is dropped (`BUFFER` differs from the shown command, or `precmd` runs). The next Up reads the new text as the prefix. Enter then runs the edited line at once. |
+| Multi-line buffer, no walk | Up and Down use the zsh line movement (`up-line-or-history`). |
+
+`--filter-mode global` keeps the policy below: Up never hides history.
+
 ## Policy: no surface may HIDE history
 
 Three UI surfaces read the same local history DB (`~/.local/share/atuin/history.db`). All three are **global**. A
@@ -24,7 +71,7 @@ flowchart LR
     DB[("atuin history.db<br/>local, encrypted")]
 
     CtrlR["Ctrl+R<br/>atuin search -i<br/>GLOBAL — everything"] -->|reads| DB
-    UpKey["↑ up-arrow<br/>--shell-up-key-binding<br/>GLOBAL — everything"] -->|reads| DB
+    UpKey["↑ ↓ widgets<br/>atuin search --filter-mode global<br/>GLOBAL — everything"] -->|reads| DB
     Suggest["grey autosuggestion<br/>zsh-autosuggestions strategy<br/>GLOBAL"] -->|reads| DB
 
     classDef surface fill:#89b4fa,stroke:#1e1e2e,color:#1e1e2e
@@ -34,7 +81,7 @@ flowchart LR
 | Surface | Invocation | Config key(s) read | Value |
 | --- | --- | --- | --- |
 | Ctrl+R search | `atuin search -i` | `filter_mode` | `"global"` |
-| Up-arrow recall | `atuin search -i --shell-up-key-binding` | `filter_mode_shell_up_key_binding` | `"global"` |
+| Up / Down widgets | `atuin search --cmd-only --print0 --search-mode prefix --filter-mode global` | none (flag in the widget) | `"global"` |
 | Grey autosuggestion | `_zsh_autosuggest_strategy_atuin` (from `atuin init zsh`) → `ATUIN_QUERY="$1" atuin search --cmd-only --author '$all-user' --limit 1 --search-mode prefix` | `filter_mode` (no override) | `"global"` |
 
 ### Why ↑ is back on `global`
@@ -66,18 +113,16 @@ you want only the commands of this pane. Do not use it as the default for every 
 **Do not use plain `session`.** It has the same problem, and it is worse. It also drops the `OR timestamp <` clause,
 so it hides all older history too.
 
-## TUI height: inline vs alternate screen
+## TUI height: full screen
 
-The measurements show that the query layer is not the cause: atuin p50=20ms, max=110ms; starship 30ms; no sqlite
-lock. The delay of the ↑ key came from `inline_height_shell_up_key_binding`. Its default is `0`, which is the full
-alternate-screen TUI. The default of `inline_height` for Ctrl+R is already `40`, which is inline. The switch to the
-alternate screen shows as lag in ghostty and herdr. Both keys now use the same inline value. The ↑ key and Ctrl+R
-now behave the same way:
-
-| Key | Value | Surface |
+| Key | Value | Why |
 | --- | --- | --- |
-| `inline_height` | `40` | Ctrl+R |
-| `inline_height_shell_up_key_binding` | `40` | ↑ key |
+| `inline_height` | `0` | Ctrl+R uses the full-screen TUI. The inline TUI (`40`) drew over the starship prompt and garbled it. |
+| `enter_accept` | `true` | In Ctrl+R, one Enter runs the command. Tab puts it on the line to edit. |
+
+Up and Down do not open a TUI now, so `inline_height_shell_up_key_binding` is not set. The old delay of the ↑ key
+came from the alternate-screen switch (measured earlier: atuin p50=20ms, max=110ms; starship 30ms; no sqlite
+lock). It cannot occur now, because no TUI starts.
 
 Two more keys prevent other ways to narrow the search scope:
 
@@ -107,6 +152,10 @@ that these commands do not hide useful entries: `^aws `,
 `^secret`, `^password`, `^token`, `^api[-_]?key`,
 `^export .*(SECRET|TOKEN|API|KEY|PASSWORD|PASS)=`, `^pass `, `^cat `,
 `^ls$`, `^ls .*`.
+
+One more pattern, `^[0-9]+;[0-9]+;[0-9]+[Mm]`, drops leaked SGR mouse reports (text such as `0;51;12M` that a
+terminal sent as input by mistake). The filter does not delete old entries. Existing leaked entries stay in the DB
+until you delete them.
 
 ## Grey autosuggestion: atuin-only, no strategy fallback
 

@@ -32,7 +32,7 @@ LOAD_FILE="${PER_USER_DIR}/load"
 # bump this and the marker line baked into the generated load file. The
 # detection block below checks for the current marker; an existing
 # load file that doesn't contain it is treated as outdated.
-TEMPLATE_VERSION=5
+TEMPLATE_VERSION=6
 TEMPLATE_MARKER="# load template-version: ${TEMPLATE_VERSION}"
 
 if [ -f "${LOAD_FILE}" ]; then
@@ -168,19 +168,12 @@ if [ -n "${ZSH_VERSION:-}" ]; then
         /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh \
         "${HOME}/.config/zsh-plugins/zsh-autosuggestions/zsh-autosuggestions.zsh"
 
-    # zsh-syntax-highlighting (load BEFORE history-substring-search per upstream).
+    # zsh-syntax-highlighting.
     _source_first \
         /opt/homebrew/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
         /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
         /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
         "${HOME}/.config/zsh-plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
-
-    # zsh-history-substring-search (after syntax-highlighting).
-    _source_first \
-        /opt/homebrew/share/zsh-history-substring-search/zsh-history-substring-search.zsh \
-        /usr/share/zsh-history-substring-search/zsh-history-substring-search.zsh \
-        /usr/share/zsh/plugins/zsh-history-substring-search/zsh-history-substring-search.zsh \
-        "${HOME}/.config/zsh-plugins/zsh-history-substring-search/zsh-history-substring-search.zsh"
 
     # you-should-use (alias reminder).
     _source_first \
@@ -210,17 +203,124 @@ if [ -n "${ZSH_VERSION:-}" ]; then
 
     # Tool init — must come AFTER PATH so the binaries resolve.
     command -v starship >/dev/null 2>&1 && eval "$(starship init zsh)"
+    # fzf first, atuin second: `fzf --zsh` binds ^R (fzf-history-widget) unless
+    # FZF_CTRL_R_COMMAND is "" (exports.sh sets it so). Loading atuin AFTER fzf is the
+    # belt-and-braces half: atuin's ^R wins even if that export is ever lost.
+    # Alt+C is off the same way (FZF_ALT_C_COMMAND=""). Ctrl+T and `**<Tab>` stay fzf.
+    command -v fzf      >/dev/null 2>&1 && eval "$(fzf --zsh 2>/dev/null)"
     if command -v atuin >/dev/null 2>&1; then
-        eval "$(atuin init zsh)"
+        # --disable-up-arrow: atuin's Up opens an inline TUI (Enter selects, 2nd Enter
+        # runs). Up/Down are our own widgets below: no picker, they fill BUFFER.
+        eval "$(atuin init zsh --disable-up-arrow)"
         # atuin's zsh integration prepends its own strategy in front of an
         # already-set ZSH_AUTOSUGGEST_STRATEGY (giving "(atuin history)").
         # Force atuin-only afterward: if atuin is ever unavailable, the grey
         # suggestion simply won't appear — a deliberate tradeoff over a
         # silent fallback to plain zsh history.
         ZSH_AUTOSUGGEST_STRATEGY=(atuin)
+
+        # Up/Down = step through atuin history IN the line (BUFFER), no picker.
+        # First Up: remember what was typed (prefix), load the matching commands once
+        # (newest first, deduped), show the newest. Further Up: next older. Down: next
+        # newer; past the newest it restores the typed prefix. Any edit (BUFFER differs
+        # from what we set) or a new prompt (precmd) drops the list. Enter selects (below). Multi-line buffer
+        # with no walk in progress keeps zsh's cursor movement.
+        typeset -ga _atuin_walk_list=()
+        typeset -gi _atuin_walk_idx=0
+        typeset -g  _atuin_walk_prefix="" _atuin_walk_shown=""
+
+        _atuin_walk_reset() {
+            _atuin_walk_list=()
+            _atuin_walk_idx=0
+            _atuin_walk_prefix=""
+            _atuin_walk_shown=""
+        }
+
+        _atuin_walk_load() {
+            local c
+            local -A seen
+            _atuin_walk_reset
+            _atuin_walk_prefix="${BUFFER}"
+            while IFS= read -r -d '' c; do
+                [[ -n "${seen[$c]-}" ]] && continue
+                seen[$c]=1
+                _atuin_walk_list+=("${c}")
+            done < <(atuin search --cmd-only --print0 --limit 200 --search-mode prefix \
+                --filter-mode global -- "${_atuin_walk_prefix}" 2>/dev/null)
+        }
+
+        _atuin_walk_show() {
+            if (( _atuin_walk_idx == 0 )); then
+                BUFFER="${_atuin_walk_prefix}"
+            else
+                BUFFER="${_atuin_walk_list[_atuin_walk_idx]}"
+            fi
+            _atuin_walk_shown="${BUFFER}"
+            CURSOR=${#BUFFER}
+        }
+
+        _atuin_walk_active() {
+            (( _atuin_walk_idx > 0 )) && [[ "${BUFFER}" == "${_atuin_walk_shown}" ]]
+        }
+
+        atuin-walk-up() {
+            if ! _atuin_walk_active; then
+                if [[ "${BUFFER}" == *$'\n'* ]]; then
+                    zle up-line-or-history
+                    return
+                fi
+                _atuin_walk_load
+            fi
+            if (( _atuin_walk_idx < ${#_atuin_walk_list} )); then
+                (( _atuin_walk_idx++ ))
+                _atuin_walk_show
+            fi
+        }
+
+        atuin-walk-down() {
+            if ! _atuin_walk_active; then
+                zle down-line-or-history
+                return
+            fi
+            (( _atuin_walk_idx-- ))
+            _atuin_walk_show
+        }
+
+        # Enter while stepping SELECTS: it ends the walk and keeps the command on the
+        # line, it does not run it. The next Enter runs it. An edited line is no longer
+        # "from stepping" (see _atuin_walk_active), so Enter runs that at once.
+        atuin-walk-accept() {
+            if _atuin_walk_active; then
+                _atuin_walk_reset
+                zle redisplay
+            else
+                zle accept-line
+            fi
+        }
+
+        zle -N atuin-walk-up
+        zle -N atuin-walk-down
+        zle -N atuin-walk-accept
+        autoload -Uz add-zsh-hook
+        add-zsh-hook precmd _atuin_walk_reset
+
+        for _km in emacs viins; do
+            bindkey -M "${_km}" '^[[A' atuin-walk-up
+            bindkey -M "${_km}" '^[OA' atuin-walk-up
+            bindkey -M "${_km}" '^[[B' atuin-walk-down
+            bindkey -M "${_km}" '^[OB' atuin-walk-down
+            bindkey -M "${_km}" '^M' atuin-walk-accept
+            bindkey -M "${_km}" '^J' atuin-walk-accept
+        done
+        # Last word on ^R: atuin's search widget, whatever loaded before.
+        bindkey -M emacs '^R' atuin-search
+        bindkey -M viins '^R' atuin-search-viins
+        unset _km
+        # EDITOR=nvim puts zsh in vi mode (viins is the main keymap): k/j walk too.
+        bindkey -M vicmd 'k' atuin-walk-up
+        bindkey -M vicmd 'j' atuin-walk-down
     fi
     command -v zoxide   >/dev/null 2>&1 && eval "$(zoxide init zsh)"
-    command -v fzf      >/dev/null 2>&1 && eval "$(fzf --zsh 2>/dev/null)"
 
 elif [ -n "${BASH_VERSION:-}" ]; then
     # --- bash ----------------------------------------------------------------
@@ -233,7 +333,7 @@ elif [ -n "${BASH_VERSION:-}" ]; then
     [ -r "${HOME}/.bash-preexec.sh" ] && . "${HOME}/.bash-preexec.sh"
 
     command -v starship >/dev/null 2>&1 && eval "$(starship init bash)"
-    command -v atuin    >/dev/null 2>&1 && eval "$(atuin init bash)"
+    command -v atuin    >/dev/null 2>&1 && eval "$(atuin init bash --disable-up-arrow)"
     command -v zoxide   >/dev/null 2>&1 && eval "$(zoxide init bash)"
 
     # fzf bash key bindings + completion — package layout varies per OS.

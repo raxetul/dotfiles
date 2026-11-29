@@ -12,8 +12,10 @@
 auto_sync = false
 update_check = false
 
-## fzf-style ctrl-r search.
+## Ctrl+R search (atuin TUI). Scope: everything, every session.
 filter_mode = "global"
+## Ctrl+R: one Enter runs the command; Tab puts it on the line to edit.
+enter_accept = true
 ## Up-arrow: same GLOBAL scope as ctrl-r. Reverted from "session-preload"
 ## on 2026-09-06 after measuring what it actually hid on this machine.
 ##
@@ -33,16 +35,16 @@ filter_mode_shell_up_key_binding = "global"
 workspaces = false
 style = "compact"
 
-## ↑ key defaulted to the full alternate-screen TUI (inline_height_shell_up_key_binding
-## default = 0); that screen handoff is what produced the visible delay under
-## ghostty+herdr. Ctrl+R already used the inline mode (inline_height default = 40).
-## Pin both explicitly to inline so the ↑ key skips the alternate-screen handoff too.
-inline_height = 40
-inline_height_shell_up_key_binding = 40
+## Full-screen TUI (inline_height = 0). The inline TUI (was 40) draws over the
+## starship prompt and garbles it. Up/Down no longer open the TUI: they are shell
+## widgets in scripts/init-load (`atuin init --disable-up-arrow`), so
+## filter_mode_shell_up_key_binding has no effect; the widget passes --filter-mode global.
+inline_height = 0
 
 ## history_filter — regex patterns excluded from recording.
 ## Leading-token guards catch the common shapes for secrets, plus the
 ## two noisiest commands (`ls`, `cat`) so they don't drown out signal.
+## The last entry drops leaked SGR mouse reports (e.g. "0;51;12M").
 history_filter = [
   "^aws ",
   "^secret",
@@ -53,7 +55,8 @@ history_filter = [
   "^pass ",
   "^cat ",
   "^ls$",
-  "^ls .*"
+  "^ls .*",
+  "^[0-9]+;[0-9]+;[0-9]+[Mm]"
 ]
 search_mode = "daemon-fuzzy"
 

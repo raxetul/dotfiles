@@ -10,7 +10,6 @@ brew "starship"
 brew "atuin"
 brew "zsh-autosuggestions"
 brew "zsh-syntax-highlighting"
-brew "zsh-history-substring-search"
 
 # === File / search tools ===
 brew "eza"

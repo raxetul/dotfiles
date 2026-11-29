@@ -20,4 +20,8 @@ export MANROFFOPT="-c"
 # configurations/themes/fzf/catppuccin-mocha.sh (done in zshrc/bashrc).
 export FZF_DEFAULT_COMMAND="rg --files --hidden --follow --glob '!.git/*'"
 export FZF_CTRL_T_COMMAND="${FZF_DEFAULT_COMMAND}"
-export FZF_ALT_C_COMMAND="fd --type d --hidden --follow --exclude .git 2>/dev/null || fdfind --type d --hidden --follow --exclude .git"
+# Alt+C and Ctrl+R are NOT fzf: an empty value makes `fzf --zsh` and the bash
+# key-bindings skip that binding. Ctrl+R belongs to atuin (scripts/init-load).
+# Keep FZF_DEFAULT_COMMAND / FZF_CTRL_T_COMMAND: vim fzf.vim and Ctrl+T use them.
+export FZF_ALT_C_COMMAND=""
+export FZF_CTRL_R_COMMAND=""

@@ -99,7 +99,6 @@ For the hook contract, see [`packages/custom-install/README.md`](../packages/cus
 | atuin | atuin | atuin (Debian 13+, Ubuntu 23.10+) | atuin | atuin | for apt releases without the package, `custom-install/atuin/after.sh`: upstream installer → `~/.atuin/bin` (NOT `~/.local/bin`); PATH added via the `atuin` segment in `.path` |
 | zsh-autosuggestions | zsh-autosuggestions | zsh-autosuggestions | zsh-autosuggestions | zsh-autosuggestions | git clone → `~/.config/zsh-plugins/` |
 | zsh-syntax-highlighting | zsh-syntax-highlighting | zsh-syntax-highlighting | zsh-syntax-highlighting | zsh-syntax-highlighting | git clone |
-| zsh-history-substring-search | zsh-history-substring-search | zsh-syntax-highlighting (split) | zsh-history-substring-search | zsh-history-substring-search | git clone |
 | you-should-use (zsh plugin) | — | — | — | — | git clone `MichaelAquilina/zsh-you-should-use` → `~/.config/zsh-plugins/`; **AUR**: `zsh-you-should-use` |
 | bash-preexec | — | — | — | — | single-file dependency for atuin's bash integration; `setup.sh` Step 4 fetches `rcaloras/bash-preexec` → `~/.bash-preexec.sh`, sourced by `.load` before `atuin init bash` |
 
