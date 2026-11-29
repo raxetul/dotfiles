@@ -71,12 +71,45 @@ several compose files. It has one mark.
 | Mark  | Meaning                                                                                |
 | ----- | --------------------------------------------------------------------------------------- |
 | `[P]` | pull only                                                                                |
-| `[R]` | pull, then recreate every **running** container using that image, but only if the pull actually changed the digest |
+| `[R]` | pull, then recreate every **running** container that uses that image and runs an older image ID |
 | `[ ]` | do nothing                                                                               |
 
 The recreate scope is the **running containers** on purpose. The script finds them with `docker ps` and the
 `com.docker.compose.*` labels. It does not use every service in the compose file. A compose file can define
 services that are not up. The script does not change those services.
+
+### Recreate rule for `[R]`
+
+The script collects the running containers **before** the pull. After a pull, the tag points to the new image.
+Then `docker ps --filter ancestor=<image>` cannot find a container that still runs the old image ID.
+A container matches the image when its `.Config.Image` equals the image reference (`nginx`, `nginx:latest` and
+`docker.io/library/nginx:latest` are the same), or when its image ID equals the tag's image ID before the pull.
+
+After the pull, the script compares each container's image ID with the tag's current image ID
+(`docker image inspect --format '{{.Id}}'`). The pull status does not decide this. An image that was pulled earlier
+by hand (PULL `up-to-date`) is still recreated if a container runs an older ID.
+
+```mermaid
+flowchart TD
+    A[mark R] --> B[collect running compose containers<br/>project, service, config files, image ID]
+    B --> C[docker pull]
+    C -->|failed| F[skipped - pull failed]
+    C -->|ok| D[read tag's current image ID]
+    D --> E{container image ID<br/>differs from tag ID?}
+    E -->|no, for all| G[up to date, nothing to recreate]
+    E -->|yes| H[docker compose up -d service<br/>per project]
+    B -->|no containers| I[not running, nothing to recreate]
+```
+
+| Container state                       | PULL         | RECREATE                           |
+| ------------------------------------- | ------------ | ---------------------------------- |
+| runs old image ID, pull gets new one  | `updated`    | recreated                          |
+| runs old image ID, tag already new    | `up-to-date` | recreated                          |
+| runs the tag's current image ID       | any          | up to date, nothing to recreate    |
+| no running container                  | any          | not running, nothing to recreate   |
+
+`--dry-run` uses the same matching. It shows the targets as `would recreate if image ID differs: <targets>`,
+because the new image ID is not known before the pull.
 
 ## Full-screen TUI
 
