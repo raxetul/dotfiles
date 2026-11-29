@@ -61,8 +61,8 @@
 # === Per-tree identity overrides ===
 # Base identity (above) is the personal one — anything under ~/personal/
 # inherits it without an extra include. Work trees under ~/workspace/
-# pick up the buyutech email from the override file below (symlinked
-# from configurations/git/workspace.gitconfig by scripts/symlinks.sh).
+# pick up the work email from the override file below. That file is local
+# to the machine and never committed; git skips the include when it is absent.
 
 [includeIf "gitdir:~/workspace/"]
     path = ~/.config/git/workspace.gitconfig

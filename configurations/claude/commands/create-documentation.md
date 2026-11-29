@@ -1,5 +1,5 @@
 ---
-description: Generate or refresh a project's six-pillar docs/ tree (Markdown + embeddable Mermaid) in one of two house styles — work (Büyütech green) or personal (turquoise). Writes directly when a project has no documentation; proposes a per-file table and waits for approval when it does.
+description: Generate or refresh a project's six-pillar docs/ tree (Markdown + embeddable Mermaid) in one of two house styles — work (from the company rules file) or personal (turquoise). Writes directly when a project has no documentation; proposes a per-file table and waits for approval when it does.
 argument-hint: "[work|personal] [topic/scope notes — optional]"
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash(ls*), Bash(find*), Bash(test*), Bash(cat*), Bash(git*)
 ---
@@ -12,7 +12,7 @@ standard documentation layout and one of two house styles. Argument:
 
 Parse the first whitespace token of `$ARGUMENTS`:
 
-- `work` → **Work style** (professional / Büyütech-facing).
+- `work` → **Work style** (professional; defined in the company rules file).
 - `personal` → **Personal style** (playful / hobby projects).
 - anything else / empty → **ask me** which style with the AskUserQuestion tool,
   then continue. Everything after the style token is the **topic/scope notes**.
@@ -151,7 +151,7 @@ improvising.
   for any "last updated" field; leave unknowns as an explicit `_TBD_`. Flag every
   assumption.
 - **Information security:** self-contained — no external image/badge URLs, no CDN
-  links, no customer names or part numbers (TISAX/ISO 27001). "Badges" are
+  links, no customer names or part numbers. "Badges" are
   inline-code text, not remote images.
 
 ## Step 3 — apply the chosen style
@@ -182,50 +182,12 @@ Shape and color/weight come from the init block + one `linkStyle default` line
   `linkStyle default` width visually flattens an emphasized `==>` edge, give only
   those edges a targeted `linkStyle` width and say why.
 
-### A) WORK style — professional, Büyütech **green** theme
+### A) WORK style — defined in the company rules file
 
-Tone: precise, neutral, third-person; no decorative emoji (semantic status
-markers `✅ ⚠️ ⛔` allowed inside tables only). Favor tables over prose for
-structured facts. Cross-link requirement IDs and related docs. The brand color
-manifests in the Mermaid diagrams (GitHub Markdown can't recolor prose).
-
-> **Brand color:** the green below (`#0E7A3C`) is a placeholder. Replace it with
-> Büyütech's exact logo-green hex once confirmed, then keep it identical across
-> every `.mmd`/inline block. _TBD: confirm official brand hex._
-
-**Every Markdown file opens with this header:**
-
-```markdown
-# <Title>
-
-> **Purpose.** <one-sentence statement of what this document covers.>
-
-| | |
-|---|---|
-| **Owner** | _TBD_ |
-| **Status** | Draft · Reviewed · Approved |
-| **Last updated** | <YYYY-MM-DD> |
-| **Related** | <req IDs / sibling docs, or _none_> |
-
-## Contents
-<bulleted links to the H2 sections>
-```
-
-Callouts: `> **Note:** …`, `> **Warning:** …`. Close each doc with a one-line
-maintenance footer: `> Maintained under \`docs/\`. Keep in sync with the source.`
-
-**Mermaid init** — first line after the `%%` title comment in every `.mmd` and
-every inline block:
-
-```
-%%{init: {'theme':'base','themeVariables':{'primaryColor':'#0E7A3C','primaryTextColor':'#ffffff','primaryBorderColor':'#0A5C2D','lineColor':'#14532D','secondaryColor':'#34A853','tertiaryColor':'#E8F5E9','fontFamily':'Inter, Segoe UI, sans-serif'},'flowchart':{'curve':'basis'}}}%%
-```
-
-**Link defaults** — last line of the graph:
-
-```
-linkStyle default stroke:#14532D,stroke-width:1.5px;
-```
+The work style (tone, header, palette, Mermaid init, link defaults) lives in the
+"Documentation style" section of the company file the project imports
+(`@~/.claude/company/<company>.md`). If the project imports no company file, stop
+and ask which style to use.
 
 ### B) PERSONAL style — playful, **turquoise** theme
 
