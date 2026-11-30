@@ -56,7 +56,6 @@ Markers on the package name:
 | atuin | Shell history sync, search | brew | apt | arch | dnf |
 | zsh-autosuggestions | Fish-like command autosuggestions | brew | apt | arch | dnf |
 | zsh-syntax-highlighting | Command-line syntax highlighting | brew | apt | arch | dnf |
-| zsh-history-substring-search | History substring search binding | brew | src | arch | dnf |
 | you-should-use | Reminds you of aliases | src | src | aur | src |
 | bash-preexec | Bash preexec/precmd hooks | src | src | src | src |
 
