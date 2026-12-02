@@ -32,7 +32,7 @@ LOAD_FILE="${PER_USER_DIR}/load"
 # bump this and the marker line baked into the generated load file. The
 # detection block below checks for the current marker; an existing
 # load file that doesn't contain it is treated as outdated.
-TEMPLATE_VERSION=6
+TEMPLATE_VERSION=7
 TEMPLATE_MARKER="# load template-version: ${TEMPLATE_VERSION}"
 
 if [ -f "${LOAD_FILE}" ]; then
@@ -221,10 +221,11 @@ if [ -n "${ZSH_VERSION:-}" ]; then
 
         # Up/Down = step through atuin history IN the line (BUFFER), no picker.
         # First Up: remember what was typed (prefix), load the matching commands once
-        # (newest first, deduped), show the newest. Further Up: next older. Down: next
-        # newer; past the newest it restores the typed prefix. Any edit (BUFFER differs
-        # from what we set) or a new prompt (precmd) drops the list. Enter selects (below). Multi-line buffer
-        # with no walk in progress keeps zsh's cursor movement.
+        # (this shell's own first, then other shells', each newest first, deduped), show
+        # the first. Further Up: next older. Down: next newer; past the newest it restores
+        # the typed prefix. Any edit (BUFFER differs from what we set) or a new prompt
+        # (precmd) drops the list. Enter selects (below). Multi-line buffer with no walk
+        # in progress keeps zsh's cursor movement.
         typeset -ga _atuin_walk_list=()
         typeset -gi _atuin_walk_idx=0
         typeset -g  _atuin_walk_prefix="" _atuin_walk_shown=""
@@ -236,17 +237,40 @@ if [ -n "${ZSH_VERSION:-}" ]; then
             _atuin_walk_shown=""
         }
 
+        # One call, global, oldest first (atuin prints the newest LAST). Each record is
+        # "session<TAB>command", NUL-ended. Split at the FIRST tab only: commands can hold
+        # tabs and newlines. Walk the records from the end: this shell's own first, then
+        # the rest. A command that repeats keeps its first (newest) place.
+        # --filter-mode session is ignored by non-interactive `atuin search`, so the
+        # session split happens here.
         _atuin_walk_load() {
-            local c
-            local -A seen
+            local out rec cmd i
+            local -a recs own other
+            local -A seen_own seen_other
             _atuin_walk_reset
             _atuin_walk_prefix="${BUFFER}"
-            while IFS= read -r -d '' c; do
-                [[ -n "${seen[$c]-}" ]] && continue
-                seen[$c]=1
-                _atuin_walk_list+=("${c}")
-            done < <(atuin search --cmd-only --print0 --limit 200 --search-mode prefix \
-                --filter-mode global -- "${_atuin_walk_prefix}" 2>/dev/null)
+            out="$(atuin search --print0 --limit 1000 --search-mode prefix --filter-mode global \
+                --format '{session}\t{command}' -- "${_atuin_walk_prefix}" 2>/dev/null)"
+            recs=("${(@0)out}")
+            for (( i = ${#recs}; i >= 1; i-- )); do
+                rec="${recs[i]}"
+                [[ -n "${rec}" ]] || continue
+                cmd="${rec#*$'\t'}"
+                if [[ -n "${ATUIN_SESSION-}" && "${rec%%$'\t'*}" == "${ATUIN_SESSION}" ]]; then
+                    [[ -n "${seen_own[$cmd]-}" ]] && continue
+                    seen_own[$cmd]=1
+                    own+=("${cmd}")
+                else
+                    [[ -n "${seen_other[$cmd]-}" ]] && continue
+                    seen_other[$cmd]=1
+                    other+=("${cmd}")
+                fi
+            done
+            # Pass 2 drops what pass 1 already shows.
+            for cmd in "${other[@]}"; do
+                [[ -n "${seen_own[$cmd]-}" ]] || own+=("${cmd}")
+            done
+            _atuin_walk_list=("${own[@]}")
         }
 
         _atuin_walk_show() {

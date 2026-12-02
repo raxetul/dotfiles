@@ -36,8 +36,8 @@ vi mode, so `viins` is the main keymap on this setup.
 ```mermaid
 stateDiagram-v2
     [*] --> Idle
-    Idle --> Walking: Up (load list for typed prefix, show newest)
-    Walking --> Walking: Up (older) / Down (newer)
+    Idle --> Walking: Up (load list for typed prefix, show newest of this shell)
+    Walking --> Walking: Up (older: this shell, then other shells) / Down (newer)
     Walking --> Idle: Down past newest (typed prefix is restored)
     Walking --> Selected: Enter (command stays on the line)
     Walking --> Idle: any edit (line differs from the shown command)
@@ -45,16 +45,39 @@ stateDiagram-v2
     Idle --> [*]: Enter (runs the line)
 ```
 
+### Order
+
+| Up press | Shows | Order |
+| --- | --- | --- |
+| 1 to n | Commands of this shell (`$ATUIN_SESSION`) | Newest first |
+| n+1 and more | Commands of other shells (the rest of the history) | Newest first |
+| Down | The same path, backwards | Past the newest, the typed prefix returns |
+
+- The typed prefix filters every step (`--search-mode prefix`).
+- A command that repeats shows once, at its first place. The widget checks the first pass (this shell) before the
+  second pass (other shells).
+- If `ATUIN_SESSION` is empty, the first pass is empty. The walk is the global history, newest first.
+
+The widget does the sorting itself, for two reasons:
+
+| Reason | Measured on atuin 18.25.1 |
+| --- | --- |
+| `atuin search` prints oldest first. The newest command is the LAST line. | The widget reads the records from the end. |
+| `--filter-mode session` does nothing in non-interactive `atuin search`. | With a false `ATUIN_SESSION`, it still returned results. With the real one, it returned the same count as `global`. |
+
+`--print0 --format '{session}\t{command}'` gives each record its session id. The widget splits a record at the FIRST
+tab only, because a command can hold tabs and newlines.
+
 | Step | What happens |
 | --- | --- |
-| First Up | The widget saves the typed text as the prefix. It runs `atuin search --cmd-only --print0 --limit 200 --search-mode prefix --filter-mode global -- "$prefix"` once. The list is newest first. The widget removes duplicates. |
+| First Up | The widget saves the typed text as the prefix. It runs `atuin search --print0 --limit 1000 --search-mode prefix --filter-mode global --format '{session}\t{command}' -- "$prefix"` once. It builds the list in the order above and removes duplicates. The first load takes about 100 ms with 1000 records (measured: 97 to 101 ms, zsh, real database). |
 | Next Up / Down | The widget moves in the list. It sets `BUFFER` and puts the cursor at the end. |
 | Down past the newest | The widget restores the typed prefix. |
 | Enter while stepping | The widget drops the list and keeps the command on the line. It does not run it. |
 | Edit, or a new prompt | The list is dropped (`BUFFER` differs from the shown command, or `precmd` runs). The next Up reads the new text as the prefix. Enter then runs the edited line at once. |
 | Multi-line buffer, no walk | Up and Down use the zsh line movement (`up-line-or-history`). |
 
-`--filter-mode global` keeps the policy below: Up never hides history.
+`--filter-mode global` keeps the policy below: Up never hides history. The list holds at most 1000 matching commands.
 
 ## Policy: no surface may HIDE history
 
@@ -81,7 +104,7 @@ flowchart LR
 | Surface | Invocation | Config key(s) read | Value |
 | --- | --- | --- | --- |
 | Ctrl+R search | `atuin search -i` | `filter_mode` | `"global"` |
-| Up / Down widgets | `atuin search --cmd-only --print0 --search-mode prefix --filter-mode global` | none (flag in the widget) | `"global"` |
+| Up / Down widgets | `atuin search --print0 --search-mode prefix --filter-mode global --format '{session}\t{command}'` | none (flag in the widget) | `"global"` |
 | Grey autosuggestion | `_zsh_autosuggest_strategy_atuin` (from `atuin init zsh`) → `ATUIN_QUERY="$1" atuin search --cmd-only --author '$all-user' --limit 1 --search-mode prefix` | `filter_mode` (no override) | `"global"` |
 
 ### Why ↑ is back on `global`
