@@ -219,7 +219,7 @@ stage_packages_native_linux() {
             desktop_list="${REPO_ROOT}/packages/apt-desktop.list"
             pkg_kind="apt"
             ;;
-        arch|manjaro|endeavouros|artix)
+        arch|cachyos|manjaro|endeavouros|artix)
             update_cmd="sudo pacman -Syy --noconfirm"
             upgrade_cmd="sudo pacman -Syu --noconfirm"
             install_cmd="sudo pacman -S --needed --noconfirm"
@@ -272,7 +272,7 @@ stage_packages_linux_fallback() {
     # shellcheck source=/dev/null
     . /etc/os-release
     case "${ID:-}" in
-        arch|manjaro|endeavouros|artix)
+        arch|cachyos|manjaro|endeavouros|artix)
             local aur_list="${REPO_ROOT}/packages/aur.list"
             if [ -f "${aur_list}" ] && command -v yay >/dev/null 2>&1; then
                 local pkgs

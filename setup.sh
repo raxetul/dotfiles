@@ -174,7 +174,7 @@ elif [ "${OS}" = "Linux" ] && [ -f /etc/os-release ]; then
             DESKTOP="${DIR}/packages/apt-desktop.list"
             PKG_KIND="apt"
             ;;
-        arch|manjaro|endeavouros|artix)
+        arch|cachyos|manjaro|endeavouros|artix)
             UPDATE_CMD="sudo pacman -Syy --noconfirm"
             INSTALL_CMD="sudo pacman -S --needed --noconfirm"
             UPGRADE_CMD="sudo pacman -Syu --noconfirm"
@@ -270,7 +270,7 @@ if [ "${OS}" = "Linux" ] && [ -f /etc/os-release ]; then
     # shellcheck source=/dev/null
     . /etc/os-release
     case "${ID:-}" in
-        arch|manjaro|endeavouros|artix)
+        arch|cachyos|manjaro|endeavouros|artix)
             if [ -f "${DIR}/packages/aur.list" ]; then
                 if command -v yay >/dev/null 2>&1; then
                     pkgs="$(grep -vE '^\s*(#|$)' "${DIR}/packages/aur.list" | tr '\n' ' ')"

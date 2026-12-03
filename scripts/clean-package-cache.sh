@@ -111,7 +111,7 @@ tier_caches() {
             debian|ubuntu|pop|linuxmint)
                 have apt-get && { note "apt: clean archive cache"; run sudo apt-get clean; }
                 ;;
-            arch|manjaro|endeavouros|artix)
+            arch|cachyos|manjaro|endeavouros|artix)
                 if have paccache; then
                     note "pacman: keep last 1 cached version, drop uninstalled"
                     run sudo paccache -rk1
@@ -161,7 +161,7 @@ tier_orphans() {
             debian|ubuntu|pop|linuxmint)
                 have apt-get && { note "apt: autoremove --purge"; run sudo apt-get autoremove --purge -y; }
                 ;;
-            arch|manjaro|endeavouros|artix)
+            arch|cachyos|manjaro|endeavouros|artix)
                 if have pacman; then
                     local orphans
                     orphans="$(pacman -Qdtq 2>/dev/null || true)"
