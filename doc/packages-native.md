@@ -151,7 +151,7 @@ that the config no longer declares (`vim +PlugInstall +PlugClean!`, TPM
 | Package | brew | apt | pacman | dnf | Fallback |
 |---|---|---|---|---|---|
 | go | go | golang-go | go | golang | — |
-| rustup | rustup-init | rustup (23.10+) | rustup | rustup | `curl https://sh.rustup.rs -sSf \| sh`. rust-analyzer is no longer a managed package — add it on demand with `rustup component add rust-analyzer`. |
+| rustup | rustup-init | rustup (23.10+) | rustup | rustup | `curl https://sh.rustup.rs -sSf \| sh`. rust-analyzer is no longer a managed package — add it on demand with `rustup component add rust-analyzer`. The pacman `rustup` package hard-conflicts with `rust`: a box carrying system Rust must `sudo pacman -R rust rust-src` first, or the `--noconfirm` install stage aborts with unresolvable package conflicts. |
 | mold (Rust linker, Linux only) | — | mold (22.10+ / Debian 12+) | mold | mold (36+) | release tarball from `rui314/mold`; on macOS use system linker (mold links ELF only) |
 | nodejs (LTS, 24.x today) | node | nodejs (NodeSource repo) | nodejs | nodejs | NodeSource / volta / nvm |
 | python3 | python | python3 | python | python3 | — |

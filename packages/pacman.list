@@ -41,7 +41,8 @@ github-cli
 
 # Language toolchains
 go
-rustup
+rustup               # the ONLY Rust lane — system `rust` (extra repo) file-conflicts with
+                     # it; remove any rust/rust-src first or the --noconfirm stage aborts
 nodejs
 python               # ships /usr/bin/python and python3
 python-pip           # /usr/bin/pip + pip3
