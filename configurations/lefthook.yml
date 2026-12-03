@@ -10,7 +10,9 @@ commit-msg:
       run: |
         PATTERN='^(feat|fix|refactor|chore|docs|style|perf|build|ci|test|revert)(\([a-z0-9_/.-]+\))?!?: .+'
         first_line="$(grep -v '^#' {1} | head -n1)"
-        if ! printf '%s' "${first_line}" | grep -qE "${PATTERN}"; then
+        # LC_ALL=C: the pattern is pure ASCII. Under tr_TR collation the
+        # [a-z] range silently drops 'i', rejecting valid scopes (scripts).
+        if ! printf '%s' "${first_line}" | LC_ALL=C grep -qE "${PATTERN}"; then
           echo "ERROR: not a Conventional Commit: ${first_line}" >&2
           echo "Format: type(scope): subject" >&2
           exit 1
