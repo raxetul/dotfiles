@@ -36,6 +36,13 @@
 #     (Ghostty's cmd+shift+r does a FULL reset, but that also wipes scrollback;
 #     this is the surgical, scrollback-preserving version.)
 #
+# ─── Related, but NOT this file's problem ───────────────────────────────────
+# If the REMOTE host cannot resolve $TERM at all (tput: unknown terminal
+# "xterm-ghostty"; zle degrades and re-prints each keystroke), that is a
+# missing terminfo entry on the receiving host — no amount of local cleanup
+# fixes it. Push the entry instead, from the machine that has it:
+#   scripts/ssh-push-terminfo <host>
+#
 # Modes/state reset:
 #   CSI<u kitty keyboard protocol: pop enhancement level(s) — the key-event
 #         (`13;1:3u`) strand; sent 3× to unwind nested pushes (herdr + app)

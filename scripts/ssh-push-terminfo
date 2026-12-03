@@ -1,0 +1,72 @@
+#!/bin/sh
+# ssh-push-terminfo — install THIS machine's terminfo entry on a remote host
+# over ssh, compiled into the remote user's ~/.terminfo.
+#
+# ─── The problem ────────────────────────────────────────────────────────────
+# A modern terminal (Ghostty → TERM=xterm-ghostty) can send a TERM the remote
+# host's terminfo database predates. On the receiving host that means:
+#   • tput: unknown terminal "xterm-ghostty"
+#   • zsh's zle runs degraded — it cannot resolve backspace/cursor
+#     capabilities (terminfo[kbs] empty), so every keystroke re-prints the
+#     line: typed characters appear multiple times, backspace included.
+#
+# ─── The fix ────────────────────────────────────────────────────────────────
+# Run this FROM the machine that HAS the entry (the Ghostty host), targeting
+# the receiving host. It is a wrapper around the documented one-liner:
+#   infocmp -x xterm-ghostty | ssh <host> -- tic -x -
+# plus a remote verification pass. Re-running recompiles the same entry —
+# harmless, so it is idempotent. Per-user: other accounts on the remote need
+# their own push.
+#
+# Usage: ssh-push-terminfo [-t term] <destination> [ssh-options...]
+#   destination  passed to ssh verbatim (host, user@host; options first)
+#   -t term      terminfo entry to push (default: $TERM)
+#
+# Honors DRY_RUN=1.
+set -eu
+
+usage() {
+    printf 'Usage: %s [-t term] <destination> [ssh-options...]\n\n' "$(basename "$0")" >&2
+    printf '  Install this terminal''s terminfo entry on the remote host\n' >&2
+    printf '  (compiled into the remote user ~/.terminfo). Fixes remote\n' >&2
+    printf '  errors like: tput: unknown terminal "xterm-ghostty".\n\n' >&2
+    printf '  destination  passed to ssh verbatim (host, user@host)\n' >&2
+    # shellcheck disable=SC2016  # literal "$TERM" help text, not an expansion
+    printf '  -t term      entry to push (default: $TERM)\n' >&2
+    exit 1
+}
+
+TERM_NAME="${TERM:-}"
+while getopts ':t:h' _opt; do
+    case "${_opt}" in
+        t) TERM_NAME="${OPTARG}" ;;
+        *) usage ;;
+    esac
+done
+shift $((OPTIND - 1))
+
+[ $# -ge 1 ] || usage
+[ -n "${TERM_NAME}" ] || usage
+
+# The push needs the entry locally — run this from the machine that has it.
+if ! infocmp -x "${TERM_NAME}" >/dev/null 2>&1; then
+    printf 'Error: no local terminfo entry for "%s" — run this FROM the machine that has it.\n' \
+        "${TERM_NAME}" >&2
+    exit 1
+fi
+
+if [ "${DRY_RUN:-0}" = "1" ]; then
+    printf 'DRY-RUN: would push terminfo "%s" to: ssh %s -- tic -x -\n' "${TERM_NAME}" "$*"
+    exit 0
+fi
+
+printf '==> pushing terminfo "%s" to: ssh %s\n' "${TERM_NAME}" "$*"
+infocmp -x "${TERM_NAME}" | ssh "$@" -- tic -x -
+
+# Verify the entry resolves on the remote now.
+if ssh "$@" -- infocmp -x "${TERM_NAME}" >/dev/null 2>&1; then
+    printf '==> verified: "%s" resolves on the remote (in its ~/.terminfo)\n' "${TERM_NAME}"
+else
+    printf 'Warning: entry did not resolve remotely — check that the remote has tic (ncurses).\n' >&2
+    exit 1
+fi

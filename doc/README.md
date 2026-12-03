@@ -50,6 +50,7 @@ graph TD
 | `scripts/backup-configs.sh` | (inline help via `--help`) — scoped pre-symlink backup of repo-managed configs (dry-run default, `--apply` to run) |
 | `scripts/ssh-gen` | (inline help via `--help`) — generate an ed25519 SSH key in `~/.ssh/` |
 | `scripts/ssh-get-pub-key` | (inline help via `--help`) — print the public half of a named SSH key in `~/.ssh/` |
+| `scripts/ssh-push-terminfo` | (inline help via `--help`) — install the local terminal's terminfo on a remote host over ssh (fixes `tput: unknown terminal` + degraded zle) |
 | `scripts/git-filter-repo` | (vendored upstream, b486a4e) — git history rewriting, the `filter-branch`/BFG replacement |
 | `scripts/clean-package-cache.sh` | (inline help via `--help`) — on-demand disk reclaim: package-manager caches, orphans, language-tool caches (also `update-dotfiles --only=cache-clean`) |
 | `scripts/run-custom-install-hook` | (inline help via `--help`) — runs one `packages/custom-install/<pkg>/{before,after}.sh` hook, teed live + to the state log |
