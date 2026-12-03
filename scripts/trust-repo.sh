@@ -27,8 +27,9 @@ trust_repo() {
     [ -d "${_tr_repo}" ] || return 0
     command -v git >/dev/null 2>&1 || return 0
 
-    # Current user owns it: git trusts it without help.
-    if [ -O "${_tr_repo}" ]; then
+    # Current user owns it: git trusts it without help. `[ -O ]` is not
+    # POSIX (fails under dash); find -uid is portable across GNU/BSD.
+    if [ -n "$(find "${_tr_repo}" -maxdepth 0 -uid "$(id -u)" -print 2>/dev/null)" ]; then
         return 0
     fi
 
