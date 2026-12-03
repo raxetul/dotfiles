@@ -275,6 +275,14 @@ if [ "${OS}" = "Linux" ] && [ -f /etc/os-release ]; then
                 if command -v yay >/dev/null 2>&1; then
                     pkgs="$(grep -vE '^\s*(#|$)' "${DIR}/packages/aur.list" | tr '\n' ' ')"
                     if [ -n "${pkgs}" ]; then
+                        # Rust-based AUR packages build via the rustup proxies,
+                        # which are inert until a default toolchain exists.
+                        # after.sh (Step 5) provisions it too late for this
+                        # build, so bootstrap it here when missing.
+                        if command -v rustup >/dev/null 2>&1 && ! rustup default >/dev/null 2>&1; then
+                            say "rustup: provisioning default toolchain for AUR Rust builds"
+                            rustup default stable
+                        fi
                         say "installing AUR packages via yay"
                         # shellcheck disable=SC2086
                         yay -S --needed --noconfirm ${pkgs}

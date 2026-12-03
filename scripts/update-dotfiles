@@ -278,6 +278,16 @@ stage_packages_linux_fallback() {
                 local pkgs
                 pkgs="$(grep -vE '^\s*(#|$)' "${aur_list}" | tr '\n' ' ')"
                 if [ -n "${pkgs}" ]; then
+                    # AUR packages with Rust makedeps (e.g. python-launcher)
+                    # build as this user through the rustup proxies — the
+                    # rustup package provides rust/cargo/rustfmt — which are
+                    # inert until a default toolchain is provisioned.
+                    # custom-install/rustup/after.sh does that in custom-after,
+                    # which runs AFTER this stage, so bootstrap it here.
+                    if command -v rustup >/dev/null 2>&1 && ! rustup default >/dev/null 2>&1; then
+                        note "rustup: provisioning default toolchain for AUR Rust builds"
+                        do_or_say rustup default stable
+                    fi
                     note "AUR install via yay"
                     # shellcheck disable=SC2086
                     do_or_say yay -S --needed --noconfirm ${pkgs}
