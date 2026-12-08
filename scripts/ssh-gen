@@ -3,7 +3,9 @@ set -eu
 
 usage() {
     printf 'Usage: %s <keyname>\n\n' "$(basename "$0")" >&2
-    printf '  keyname  Name for the SSH key file (stored in ~/.ssh/)\n' >&2
+    printf '  keyname  Base name of the SSH key (stored in ~/.ssh/<keyname>_p384)\n\n' >&2
+    printf 'Standard key generator: ECDSA P-384, no passphrase.\n' >&2
+    printf 'For special-purpose keys (file signing, own certificates, PQ tests) use mldsa-gen (see doc/keys.md).\n' >&2
     exit 1
 }
 
@@ -11,7 +13,7 @@ if [ $# -lt 1 ] || [ "$1" = "--help" ] || [ "$1" = "-h" ]; then
     usage
 fi
 
-KEY_FILE="$HOME/.ssh/$1"
+KEY_FILE="$HOME/.ssh/$1_p384"
 
 mkdir -p "$HOME/.ssh"
 chmod 700 "$HOME/.ssh"
@@ -21,4 +23,5 @@ if [ -f "$KEY_FILE" ]; then
     exit 0
 fi
 
-ssh-keygen -t ed25519 -a 100 -f "$KEY_FILE"
+# -N "": no passphrase, so ssh-keygen never prompts (-a is unused without one, kept harmlessly).
+ssh-keygen -t ecdsa -b 384 -a 100 -N "" -f "$KEY_FILE"

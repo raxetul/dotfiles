@@ -1,0 +1,78 @@
+#!/bin/sh
+# mldsa-gen — generate an ML-DSA (FIPS 204) key pair with OpenSSL, stored in ~/.keys/.
+# The private key has no passphrase; it is protected by file mode only.
+# Not usable for SSH or GPG: neither supports ML-DSA. See doc/keys.md.
+set -eu
+
+usage() {
+    printf 'Usage: %s [-a 44|65|87] <keyname>\n\n' "$(basename "$0")" >&2
+    printf '  keyname    Base name of the key files (stored in ~/.keys/)\n' >&2
+    printf '  -a LEVEL   ML-DSA parameter set: 44, 65 or 87 (default: 65)\n\n' >&2
+    printf 'Special-purpose key generator. For the standard key (SSH, GitHub, web, servers) use ssh-gen.\n\n' >&2
+    printf 'Output:\n' >&2
+    printf '  ~/.keys/<keyname>_ml-dsa-<level>.pem      private key (mode 600)\n' >&2
+    printf '  ~/.keys/<keyname>_ml-dsa-<level>.pub.pem  public key  (mode 644)\n' >&2
+    exit 1
+}
+
+LEVEL=65
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -h | --help) usage ;;
+        -a)
+            [ $# -ge 2 ] || usage
+            LEVEL="$2"
+            shift 2
+            ;;
+        -*) usage ;;
+        *) break ;;
+    esac
+done
+
+[ $# -eq 1 ] || usage
+
+case "$LEVEL" in
+    44 | 65 | 87) ;;
+    *)
+        printf 'Error: invalid level "%s" (use 44, 65 or 87).\n' "$LEVEL" >&2
+        exit 1
+        ;;
+esac
+
+if ! command -v openssl >/dev/null 2>&1; then
+    printf 'Error: openssl not found in PATH.\n' >&2
+    exit 1
+fi
+
+ALG="ML-DSA-${LEVEL}"
+if ! openssl list -signature-algorithms 2>/dev/null | grep -q "$ALG"; then
+    printf 'Error: this openssl does not support %s (needs OpenSSL 3.5 or newer).\n' "$ALG" >&2
+    exit 1
+fi
+
+KEY_DIR="$HOME/.keys"
+KEY_FILE="$KEY_DIR/$1_ml-dsa-${LEVEL}.pem"
+PUB_FILE="$KEY_DIR/$1_ml-dsa-${LEVEL}.pub.pem"
+
+mkdir -p "$KEY_DIR"
+chmod 700 "$KEY_DIR"
+
+if [ -f "$KEY_FILE" ]; then
+    printf 'Key "%s" already exists, skipping generation.\n' "$KEY_FILE"
+    exit 0
+fi
+
+# Write with mode 600 from the first byte; remove a half-written key on failure.
+umask 077
+trap 'rm -f "$KEY_FILE" "$PUB_FILE"' EXIT INT TERM
+
+openssl genpkey -algorithm "$ALG" -out "$KEY_FILE"
+openssl pkey -in "$KEY_FILE" -pubout -out "$PUB_FILE"
+
+chmod 600 "$KEY_FILE"
+chmod 644 "$PUB_FILE"
+trap - EXIT INT TERM
+
+printf 'Private key: %s\n' "$KEY_FILE"
+printf 'Public key:  %s\n' "$PUB_FILE"
