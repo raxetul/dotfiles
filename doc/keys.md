@@ -25,16 +25,16 @@ flowchart TD
 | `mldsa-gen` | `~/.keys/<name>_ml-dsa-<level>.pem` | `~/.keys/<name>_ml-dsa-<level>.pub.pem` |
 
 `<level>` is `44`, `65` (default) or `87`. The private key has mode 600. The key directory has mode 700.
+No script asks for a passphrase. Keys have no passphrase. Only the file mode protects them.
 Both scripts refuse to overwrite an existing key. They print a message and exit 0.
 The scripts never rename or delete existing keys.
 
 ## Usage
 
 ```sh
-ssh-gen <name>                       # ECDSA P-384, prompts for a passphrase
+ssh-gen <name>                       # ECDSA P-384, no passphrase
 mldsa-gen <name>                     # ML-DSA-65, no passphrase
 mldsa-gen -a 87 <name>               # ML-DSA-87
-mldsa-gen --encrypt <name>           # passphrase-protected private key (AES-256)
 ssh-get-pub-key <name>               # prints ~/.ssh/<name>.pub, else ~/.ssh/<name>_p384.pub
 add-ssh-key-for-host <host> [user] [alias]
 ```

@@ -1,13 +1,13 @@
 #!/bin/sh
 # mldsa-gen — generate an ML-DSA (FIPS 204) key pair with OpenSSL, stored in ~/.keys/.
+# The private key has no passphrase; it is protected by file mode only.
 # Not usable for SSH or GPG: neither supports ML-DSA. See doc/keys.md.
 set -eu
 
 usage() {
-    printf 'Usage: %s [-a 44|65|87] [--encrypt] <keyname>\n\n' "$(basename "$0")" >&2
+    printf 'Usage: %s [-a 44|65|87] <keyname>\n\n' "$(basename "$0")" >&2
     printf '  keyname    Base name of the key files (stored in ~/.keys/)\n' >&2
-    printf '  -a LEVEL   ML-DSA parameter set: 44, 65 or 87 (default: 65)\n' >&2
-    printf '  --encrypt  Protect the private key with a passphrase (AES-256, prompted)\n\n' >&2
+    printf '  -a LEVEL   ML-DSA parameter set: 44, 65 or 87 (default: 65)\n\n' >&2
     printf 'Output:\n' >&2
     printf '  ~/.keys/<keyname>_ml-dsa-<level>.pem      private key (mode 600)\n' >&2
     printf '  ~/.keys/<keyname>_ml-dsa-<level>.pub.pem  public key  (mode 644)\n' >&2
@@ -15,7 +15,6 @@ usage() {
 }
 
 LEVEL=65
-ENCRYPT=0
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -24,10 +23,6 @@ while [ $# -gt 0 ]; do
             [ $# -ge 2 ] || usage
             LEVEL="$2"
             shift 2
-            ;;
-        --encrypt)
-            ENCRYPT=1
-            shift
             ;;
         -*) usage ;;
         *) break ;;
@@ -71,13 +66,8 @@ fi
 umask 077
 trap 'rm -f "$KEY_FILE" "$PUB_FILE"' EXIT INT TERM
 
-if [ "$ENCRYPT" -eq 1 ]; then
-    openssl genpkey -algorithm "$ALG" -aes-256-cbc -out "$KEY_FILE"
-    openssl pkey -in "$KEY_FILE" -pubout -out "$PUB_FILE"
-else
-    openssl genpkey -algorithm "$ALG" -out "$KEY_FILE"
-    openssl pkey -in "$KEY_FILE" -pubout -out "$PUB_FILE"
-fi
+openssl genpkey -algorithm "$ALG" -out "$KEY_FILE"
+openssl pkey -in "$KEY_FILE" -pubout -out "$PUB_FILE"
 
 chmod 600 "$KEY_FILE"
 chmod 644 "$PUB_FILE"
