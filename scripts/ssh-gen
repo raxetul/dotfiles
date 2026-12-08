@@ -4,7 +4,8 @@ set -eu
 usage() {
     printf 'Usage: %s <keyname>\n\n' "$(basename "$0")" >&2
     printf '  keyname  Base name of the SSH key (stored in ~/.ssh/<keyname>_p384)\n\n' >&2
-    printf 'Generates an ECDSA P-384 key without a passphrase. For new non-SSH keys use mldsa-gen (see doc/keys.md).\n' >&2
+    printf 'Standard key generator: ECDSA P-384, no passphrase.\n' >&2
+    printf 'For special-purpose keys (file signing, own certificates, PQ tests) use mldsa-gen (see doc/keys.md).\n' >&2
     exit 1
 }
 

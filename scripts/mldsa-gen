@@ -8,6 +8,7 @@ usage() {
     printf 'Usage: %s [-a 44|65|87] <keyname>\n\n' "$(basename "$0")" >&2
     printf '  keyname    Base name of the key files (stored in ~/.keys/)\n' >&2
     printf '  -a LEVEL   ML-DSA parameter set: 44, 65 or 87 (default: 65)\n\n' >&2
+    printf 'Special-purpose key generator. For the standard key (SSH, GitHub, web, servers) use ssh-gen.\n\n' >&2
     printf 'Output:\n' >&2
     printf '  ~/.keys/<keyname>_ml-dsa-<level>.pem      private key (mode 600)\n' >&2
     printf '  ~/.keys/<keyname>_ml-dsa-<level>.pub.pem  public key  (mode 644)\n' >&2

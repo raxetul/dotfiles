@@ -1,18 +1,20 @@
 # Key generation scripts
 
-Two scripts make keys. Choose by purpose. Both live in `scripts/` (on `PATH` through the `~/.scripts` symlink).
+**Rule: P-384 is the standard key. ML-DSA is for special keys** (file signing, own certificates, PQ tests).
+
+Two scripts make keys. Choose by purpose. When in doubt, use `ssh-gen`. Both live in `scripts/` (on `PATH` through the `~/.scripts` symlink).
 
 | Purpose                        | Script         | Algorithm                     | Directory   |
 | ------------------------------ | -------------- | ----------------------------- | ----------- |
-| SSH, GitHub, web, servers      | `ssh-gen`      | ECDSA P-384                   | `~/.ssh/`   |
-| File signing, own certificates | `mldsa-gen`    | ML-DSA (FIPS 204)             | `~/.keys/`  |
+| SSH, GitHub, web, servers      | `ssh-gen`      | ECDSA P-384 (**standard**)    | `~/.ssh/`   |
+| File signing, own certificates | `mldsa-gen`    | ML-DSA (FIPS 204) (special)   | `~/.keys/`  |
 | Commit signing (GPG)           | `gpg-setup.sh` | Ed25519 / Cv25519 (unchanged) | `~/.gnupg/` |
 
 ```mermaid
 flowchart TD
     Q{What is the key for?}
-    Q -->|SSH login, GitHub, web| S["ssh-gen &lt;name&gt;"]
-    Q -->|Sign files, own certificates| M["mldsa-gen &lt;name&gt;"]
+    Q -->|SSH login, GitHub, web| S["ssh-gen &lt;name&gt; (STANDARD)"]
+    Q -->|Sign files, own certificates| M["mldsa-gen &lt;name&gt; (special)"]
     S --> SF["~/.ssh/&lt;name&gt;_p384 (+ .pub)"]
     M --> MF["~/.keys/&lt;name&gt;_ml-dsa-65.pem (+ .pub.pem)"]
 ```
@@ -43,6 +45,22 @@ add-ssh-key-for-host <host> [user] [alias]
 and writes `IdentityFile ~/.ssh/<alias>_p384`.
 
 `mldsa-gen` needs OpenSSL 3.5 or newer. It checks for ML-DSA support and stops with an error if it is missing.
+
+## Why P-384 is the default
+
+A signature or identity key must resist forgery only at the time it is used. An attacker cannot forge a
+login later with a recorded session. The "record now, decrypt later" risk applies to secrecy, so it sits in
+the transport, not in the identity key.
+
+| Part                | Job                      | "Record now, decrypt later" risk | Status                                  |
+| ------------------- | ------------------------ | -------------------------------- | --------------------------------------- |
+| Identity key        | Prove who you are        | None (checked at login time)     | ECDSA P-384 (`ssh-gen`) is acceptable   |
+| Key exchange        | Agree on the session key | Yes                              | `mlkem768x25519-sha256` in OpenSSH 10   |
+| Symmetric cipher    | Encrypt the data         | Low with a 256-bit key           | Use a modern AEAD cipher                |
+
+VERIFY THIS: check the OpenSSH 10 default key exchange against the OpenSSH release notes.
+
+Use `mldsa-gen` only for special keys: file signing, own certificates and PQ tests.
 
 ## Why SSH keys cannot be ML-DSA
 
