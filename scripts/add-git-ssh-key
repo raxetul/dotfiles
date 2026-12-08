@@ -1,12 +1,10 @@
 #!/bin/sh
-# add-git-ssh-key — add an ECDSA P-384 SSH key + Host block for a git host
-# (GitHub, GitLab, Bitbucket, …) to ~/.ssh/config.
+# add-git-ssh-key — add an SSH key + Host block for a git host (GitHub, GitLab, Bitbucket, …) to ~/.ssh/config.
 #
-# Same flow as add-ssh-key-for-host, but the key is made here with
-# `ssh-keygen -t ecdsa -b 384` instead of ssh-gen: git hosts do not accept the
-# post-quantum hybrid key type that ssh-gen may produce. The key file name
-# carries its type (<alias>-ecdsa-p384), so it never clashes with an existing
-# key of the same host.
+# Same flow as add-ssh-key-for-host: the key comes from ssh-gen (standard ECDSA P-384, no passphrase,
+# file ~/.ssh/<alias>_p384). This script adds the git-host defaults to the Host block:
+# `User git` and `IdentitiesOnly yes`.
+# An existing old-style key ~/.ssh/<alias>-ecdsa-p384 is reused. It is never renamed or deleted.
 set -eu
 
 CONFIG_FILE="$HOME/.ssh/config"
@@ -16,7 +14,7 @@ usage() {
     printf '  hostname    git host name, e.g. github.com (used as HostName)\n' >&2
     printf '  user        SSH username (optional, default: git)\n' >&2
     printf '  host-alias  Alias for Host directive (defaults to hostname)\n' >&2
-    printf '\nKey file: ~/.ssh/<host-alias>-ecdsa-p384\n' >&2
+    printf '\nKey file: ~/.ssh/<host-alias>_p384\n' >&2
     exit 1
 }
 
@@ -27,7 +25,14 @@ fi
 HOSTNAME="$1"
 USER="${2:-git}"
 HOST_ALIAS="${3:-$HOSTNAME}"
-KEY_FILE="${HOST_ALIAS}-ecdsa-p384"
+# Keep an existing old-style key; otherwise use the P-384 key from ssh-gen.
+if [ -f "$HOME/.ssh/${HOST_ALIAS}-ecdsa-p384" ]; then
+    KEY_FILE="${HOST_ALIAS}-ecdsa-p384"
+    OLD_KEY=1
+else
+    KEY_FILE="${HOST_ALIAS}_p384"
+    OLD_KEY=0
+fi
 KEY_PATH="$HOME/.ssh/$KEY_FILE"
 
 # setup ssh directory and config
@@ -42,11 +47,18 @@ if grep -Fxq "Host ${HOST_ALIAS}" "$CONFIG_FILE" 2>/dev/null; then
     exit 0
 fi
 
-# generate ssh key (ECDSA P-384)
-if [ -f "$KEY_PATH" ]; then
-    printf 'Key "%s" already exists, reusing it.\n' "$KEY_PATH"
+# generate ssh key (ssh-gen: ECDSA P-384, no passphrase)
+if [ "$OLD_KEY" -eq 1 ]; then
+    printf 'Existing key "%s" found, using it (no new key generated).\n' "$KEY_PATH"
 else
-    ssh-keygen -t ecdsa -b 384 -a 100 -f "$KEY_PATH"
+    if ! command -v ssh-gen >/dev/null 2>&1; then
+        printf 'Error: ssh-gen not found in PATH.\n' >&2
+        exit 1
+    fi
+    if ! ssh-gen "$HOST_ALIAS"; then
+        printf 'Error: ssh-gen failed for key "%s".\n' "$HOST_ALIAS" >&2
+        exit 1
+    fi
 fi
 
 # append host block to ssh config

@@ -39,10 +39,14 @@ mldsa-gen <name>                     # ML-DSA-65, no passphrase
 mldsa-gen -a 87 <name>               # ML-DSA-87
 ssh-get-pub-key <name>               # prints ~/.ssh/<name>.pub, else ~/.ssh/<name>_p384.pub
 add-ssh-key-for-host <host> [user] [alias]
+add-git-ssh-key <git-host> [user] [alias]
 ```
 
 `add-ssh-key-for-host` uses an existing `~/.ssh/<alias>` key if one is there. Otherwise it runs `ssh-gen <alias>`
 and writes `IdentityFile ~/.ssh/<alias>_p384`.
+
+`add-git-ssh-key` does the same for git hosts. It runs `ssh-gen <alias>` and adds `User git` (default)
+and `IdentitiesOnly yes` to the Host block. It reuses an old `~/.ssh/<alias>-ecdsa-p384` key if one is there.
 
 `mldsa-gen` needs OpenSSL 3.5 or newer. It checks for ML-DSA support and stops with an error if it is missing.
 
