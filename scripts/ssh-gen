@@ -3,7 +3,8 @@ set -eu
 
 usage() {
     printf 'Usage: %s <keyname>\n\n' "$(basename "$0")" >&2
-    printf '  keyname  Name for the SSH key file (stored in ~/.ssh/)\n' >&2
+    printf '  keyname  Base name of the SSH key (stored in ~/.ssh/<keyname>_p384)\n\n' >&2
+    printf 'Generates an ECDSA P-384 key. For new non-SSH keys use mldsa-gen (see doc/keys.md).\n' >&2
     exit 1
 }
 
@@ -11,7 +12,7 @@ if [ $# -lt 1 ] || [ "$1" = "--help" ] || [ "$1" = "-h" ]; then
     usage
 fi
 
-KEY_FILE="$HOME/.ssh/$1"
+KEY_FILE="$HOME/.ssh/$1_p384"
 
 mkdir -p "$HOME/.ssh"
 chmod 700 "$HOME/.ssh"
@@ -21,4 +22,4 @@ if [ -f "$KEY_FILE" ]; then
     exit 0
 fi
 
-ssh-keygen -t ed25519 -a 100 -f "$KEY_FILE"
+ssh-keygen -t ecdsa -b 384 -a 100 -f "$KEY_FILE"

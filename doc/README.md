@@ -46,10 +46,11 @@ graph TD
 | `scripts/dc-image-update` | [dc-image-update.md](dc-image-update.md) — interactive docker compose image pull/recreate helper |
 | `scripts/claude-reset.sh` | [claude-folder-reset.md](claude-folder-reset.md) — fully automatic, backup-first `~/.claude` cleanup |
 | `scripts/agent-skills` | [agent-skills.md](agent-skills.md) — global skills repo shared by Claude Code + opencode, its private mirror |
-| `scripts/add-ssh-key-for-host` | (inline help via `--help`) — add an SSH key entry + `IdentityFile` block for a host in `~/.ssh/config` |
+| `scripts/add-ssh-key-for-host` | (inline help via `--help`) — add an SSH key entry + `IdentityFile` block for a host in `~/.ssh/config`; see [keys.md](keys.md) |
 | `scripts/backup-configs.sh` | (inline help via `--help`) — scoped pre-symlink backup of repo-managed configs (dry-run default, `--apply` to run) |
-| `scripts/ssh-gen` | (inline help via `--help`) — generate an ed25519 SSH key in `~/.ssh/` |
-| `scripts/ssh-get-pub-key` | (inline help via `--help`) — print the public half of a named SSH key in `~/.ssh/` |
+| `scripts/ssh-gen` | [keys.md](keys.md) — generate an ECDSA P-384 SSH key `~/.ssh/<name>_p384` (fallback for GitHub, web, servers) |
+| `scripts/mldsa-gen` | [keys.md](keys.md) — generate an ML-DSA key pair `~/.keys/<name>_ml-dsa-<level>.pem` (default for new non-SSH keys) |
+| `scripts/ssh-get-pub-key` | (inline help via `--help`) — print the public half of a named SSH key in `~/.ssh/` (`<name>.pub`, else `<name>_p384.pub`) |
 | `scripts/git-filter-repo` | (vendored upstream, b486a4e) — git history rewriting, the `filter-branch`/BFG replacement |
 | `scripts/clean-package-cache.sh` | (inline help via `--help`) — on-demand disk reclaim: package-manager caches, orphans, language-tool caches (also `update-dotfiles --only=cache-clean`) |
 | `scripts/run-custom-install-hook` | (inline help via `--help`) — runs one `packages/custom-install/<pkg>/{before,after}.sh` hook, teed live + to the state log |

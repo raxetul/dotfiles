@@ -18,7 +18,14 @@ fi
 HOSTNAME="$1"
 USER="${2:-}"
 HOST_ALIAS="${3:-$HOSTNAME}"
-KEY_FILE="$HOST_ALIAS"
+# Keep an existing legacy (unsuffixed) key; otherwise use the P-384 key from ssh-gen.
+if [ -f "$HOME/.ssh/$HOST_ALIAS" ]; then
+    KEY_FILE="$HOST_ALIAS"
+    LEGACY_KEY=1
+else
+    KEY_FILE="${HOST_ALIAS}_p384"
+    LEGACY_KEY=0
+fi
 
 # setup ssh directory and config
 mkdir -p "$HOME/.ssh"
@@ -38,8 +45,10 @@ if ! command -v ssh-gen >/dev/null 2>&1; then
     exit 1
 fi
 
-if ! ssh-gen "$KEY_FILE"; then
-    printf 'Error: ssh-gen failed for key "%s".\n' "$KEY_FILE" >&2
+if [ "$LEGACY_KEY" -eq 1 ]; then
+    printf 'Existing key "%s" found, using it (no new key generated).\n' "$HOME/.ssh/$KEY_FILE"
+elif ! ssh-gen "$HOST_ALIAS"; then
+    printf 'Error: ssh-gen failed for key "%s".\n' "$HOST_ALIAS" >&2
     exit 1
 fi
 
