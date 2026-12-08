@@ -76,6 +76,7 @@ fi
     printf 'Host %s\n' "$HOST_ALIAS"
     printf '\tHostName %s\n' "$HOSTNAME"
     printf '\tIdentityFile ~/.ssh/%s\n' "$KEY_FILE"
+    printf '\tIdentitiesOnly yes\n'
     if [ -n "$USER" ]; then
         printf '\tUser %s\n' "$USER"
     fi

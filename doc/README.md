@@ -46,7 +46,7 @@ graph TD
 | `scripts/dc-image-update` | [dc-image-update.md](dc-image-update.md) — interactive docker compose image pull/recreate helper |
 | `scripts/claude-reset.sh` | [claude-folder-reset.md](claude-folder-reset.md) — fully automatic, backup-first `~/.claude` cleanup |
 | `scripts/agent-skills` | [agent-skills.md](agent-skills.md) — global skills repo shared by Claude Code + opencode, its private mirror |
-| `scripts/add-ssh-key-for-host` | (inline help via `--help`) — add an SSH key entry + `IdentityFile` block for a host in `~/.ssh/config`; see [keys.md](keys.md) |
+| `scripts/add-ssh-key-for-host` | (inline help via `--help`) — add an SSH key entry + `IdentityFile` / `IdentitiesOnly yes` block for a host in `~/.ssh/config`; see [keys.md](keys.md) |
 | `scripts/backup-configs.sh` | (inline help via `--help`) — scoped pre-symlink backup of repo-managed configs (dry-run default, `--apply` to run) |
 | `scripts/mldsa-gen` | [keys.md](keys.md) — generate an ML-DSA key pair `~/.keys/<name>_ml-dsa-<level>.pem`, no passphrase (special-purpose: file signing, own certificates, PQ tests) |
 | `scripts/ssh-gen` | [keys.md](keys.md) — generate an ECDSA P-384 SSH key `~/.ssh/<name>_<type>`, no passphrase (standard key: SSH, GitHub, web, servers); prints the short key type on stdout, `--type` prints it only |

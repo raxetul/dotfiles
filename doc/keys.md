@@ -49,6 +49,7 @@ add-ssh-key-for-host <host> [user] [alias]
 
 `add-ssh-key-for-host` uses an existing `~/.ssh/<alias>` key if one is there. Otherwise it runs `ssh-gen <alias>`
 and writes `IdentityFile ~/.ssh/<alias>_<type>`, where `<type>` is the output of `ssh-gen`.
+The `Host` block also gets `IdentitiesOnly yes`, so ssh offers only that key to the host.
 
 `mldsa-gen` needs OpenSSL 3.5 or newer. It checks for ML-DSA support and stops with an error if it is missing.
 
