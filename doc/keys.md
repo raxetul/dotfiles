@@ -31,18 +31,25 @@ No script asks for a passphrase. Keys have no passphrase. Only the file mode pro
 Both scripts refuse to overwrite an existing key. They print a message and exit 0.
 The scripts never rename or delete existing keys.
 
+`ssh-gen` prints the short key type (now `p384`) as the only line on stdout. This also happens when the key
+already exists. All other messages and all `ssh-keygen` output go to stderr (`ssh-keygen -q` shows no fingerprint
+or randomart). Callers capture the type: `type="$(ssh-gen <alias>)"`. They build the file name from it.
+`ssh-gen --type` prints the type without a key. Only `ssh-gen` defines the type.
+
 ## Usage
 
 ```sh
-ssh-gen <name>                       # ECDSA P-384, no passphrase
+ssh-gen <name>                       # ECDSA P-384, no passphrase; prints the short key type (p384)
+ssh-gen --type                       # prints the short key type only, makes no key
 mldsa-gen <name>                     # ML-DSA-65, no passphrase
 mldsa-gen -a 87 <name>               # ML-DSA-87
-ssh-get-pub-key <name>               # prints ~/.ssh/<name>.pub, else ~/.ssh/<name>_p384.pub
+ssh-get-pub-key <name>               # prints ~/.ssh/<name>.pub, else ~/.ssh/<name>_<type>.pub
 add-ssh-key-for-host <host> [user] [alias]
 ```
 
 `add-ssh-key-for-host` uses an existing `~/.ssh/<alias>` key if one is there. Otherwise it runs `ssh-gen <alias>`
-and writes `IdentityFile ~/.ssh/<alias>_p384`.
+and writes `IdentityFile ~/.ssh/<alias>_<type>`, where `<type>` is the output of `ssh-gen`.
+The `Host` block also gets `IdentitiesOnly yes`, so ssh offers only that key to the host.
 
 `mldsa-gen` needs OpenSSL 3.5 or newer. It checks for ML-DSA support and stops with an error if it is missing.
 

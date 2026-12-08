@@ -18,12 +18,12 @@ fi
 HOSTNAME="$1"
 USER="${2:-}"
 HOST_ALIAS="${3:-$HOSTNAME}"
-# Keep an existing legacy (unsuffixed) key; otherwise use the P-384 key from ssh-gen.
+# Keep an existing legacy (unsuffixed) key; otherwise use the key from ssh-gen (name set below).
 if [ -f "$HOME/.ssh/$HOST_ALIAS" ]; then
     KEY_FILE="$HOST_ALIAS"
     LEGACY_KEY=1
 else
-    KEY_FILE="${HOST_ALIAS}_p384"
+    KEY_FILE=""
     LEGACY_KEY=0
 fi
 
@@ -47,9 +47,12 @@ fi
 
 if [ "$LEGACY_KEY" -eq 1 ]; then
     printf 'Existing key "%s" found, using it (no new key generated).\n' "$HOME/.ssh/$KEY_FILE"
-elif ! ssh-gen "$HOST_ALIAS"; then
-    printf 'Error: ssh-gen failed for key "%s".\n' "$HOST_ALIAS" >&2
-    exit 1
+else
+    if ! KEY_TYPE="$(ssh-gen "$HOST_ALIAS")" || [ -z "$KEY_TYPE" ]; then
+        printf 'Error: ssh-gen failed or returned no key type for key "%s".\n' "$HOST_ALIAS" >&2
+        exit 1
+    fi
+    KEY_FILE="${HOST_ALIAS}_${KEY_TYPE}"
 fi
 
 # append host block to ssh config
@@ -73,6 +76,7 @@ fi
     printf 'Host %s\n' "$HOST_ALIAS"
     printf '\tHostName %s\n' "$HOSTNAME"
     printf '\tIdentityFile ~/.ssh/%s\n' "$KEY_FILE"
+    printf '\tIdentitiesOnly yes\n'
     if [ -n "$USER" ]; then
         printf '\tUser %s\n' "$USER"
     fi

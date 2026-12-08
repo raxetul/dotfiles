@@ -3,7 +3,7 @@ set -eu
 
 usage() {
     printf 'Usage: %s <keyname>\n\n' "$(basename "$0")" >&2
-    printf '  keyname  Name of the SSH key in ~/.ssh/ (bare name, with or without _p384)\n' >&2
+    printf '  keyname  Name of the SSH key in ~/.ssh/ (bare name, with or without the _<type> suffix)\n' >&2
     exit 1
 }
 
@@ -13,12 +13,17 @@ fi
 
 PUB_FILE="$HOME/.ssh/$1.pub"
 
+KEY_TYPE=""
 if [ ! -f "$PUB_FILE" ]; then
-    PUB_FILE="$HOME/.ssh/$1_p384.pub"
+    if ! command -v ssh-gen >/dev/null 2>&1 || ! KEY_TYPE="$(ssh-gen --type)" || [ -z "$KEY_TYPE" ]; then
+        printf 'Error: public key "%s.pub" not found in ~/.ssh/, and ssh-gen gave no key type.\n' "$1" >&2
+        exit 1
+    fi
+    PUB_FILE="$HOME/.ssh/$1_${KEY_TYPE}.pub"
 fi
 
 if [ ! -f "$PUB_FILE" ]; then
-    printf 'Error: public key "%s.pub" or "%s_p384.pub" not found in ~/.ssh/.\n' "$1" "$1" >&2
+    printf 'Error: public key "%s.pub" or "%s_%s.pub" not found in ~/.ssh/.\n' "$1" "$1" "$KEY_TYPE" >&2
     exit 1
 fi
 

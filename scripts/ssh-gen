@@ -1,10 +1,18 @@
 #!/bin/sh
+# ssh-gen — generate the standard SSH key (ECDSA P-384, no passphrase).
+# stdout: exactly one line, the short key type (see KEY_TYPE_SHORT). Callers use it to build the file name.
+# stderr: all other messages and all ssh-keygen output (no fingerprint or randomart is shown).
 set -eu
 
+# The ONE place that defines the key type. Keep it in step with the ssh-keygen call below.
+KEY_TYPE_SHORT=p384
+
 usage() {
-    printf 'Usage: %s <keyname>\n\n' "$(basename "$0")" >&2
-    printf '  keyname  Base name of the SSH key (stored in ~/.ssh/<keyname>_p384)\n\n' >&2
+    printf 'Usage: %s <keyname> | --type\n\n' "$(basename "$0")" >&2
+    printf '  keyname  Base name of the SSH key (stored in ~/.ssh/<keyname>_%s)\n' "$KEY_TYPE_SHORT" >&2
+    printf '  --type   Print the short key type and exit (no key is generated)\n\n' >&2
     printf 'Standard key generator: ECDSA P-384, no passphrase.\n' >&2
+    printf 'stdout is the short key type (one line). Other messages go to stderr.\n' >&2
     printf 'For special-purpose keys (file signing, own certificates, PQ tests) use mldsa-gen (see doc/keys.md).\n' >&2
     exit 1
 }
@@ -13,15 +21,23 @@ if [ $# -lt 1 ] || [ "$1" = "--help" ] || [ "$1" = "-h" ]; then
     usage
 fi
 
-KEY_FILE="$HOME/.ssh/$1_p384"
+if [ "$1" = "--type" ]; then
+    printf '%s\n' "$KEY_TYPE_SHORT"
+    exit 0
+fi
+
+KEY_FILE="$HOME/.ssh/$1_${KEY_TYPE_SHORT}"
 
 mkdir -p "$HOME/.ssh"
 chmod 700 "$HOME/.ssh"
 
 if [ -f "$KEY_FILE" ]; then
-    printf 'Key "%s" already exists, skipping generation.\n' "$KEY_FILE"
+    printf 'Key "%s" already exists, skipping generation.\n' "$KEY_FILE" >&2
+    printf '%s\n' "$KEY_TYPE_SHORT"
     exit 0
 fi
 
 # -N "": no passphrase, so ssh-keygen never prompts (-a is unused without one, kept harmlessly).
-ssh-keygen -t ecdsa -b 384 -a 100 -N "" -f "$KEY_FILE"
+# -q: no fingerprint or randomart. >&2: anything ssh-keygen still prints must not reach stdout.
+ssh-keygen -q -t ecdsa -b 384 -a 100 -N "" -f "$KEY_FILE" >&2
+printf '%s\n' "$KEY_TYPE_SHORT"
