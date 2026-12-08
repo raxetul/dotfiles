@@ -32,7 +32,7 @@ LOAD_FILE="${PER_USER_DIR}/load"
 # bump this and the marker line baked into the generated load file. The
 # detection block below checks for the current marker; an existing
 # load file that doesn't contain it is treated as outdated.
-TEMPLATE_VERSION=8
+TEMPLATE_VERSION=9
 TEMPLATE_MARKER="# load template-version: ${TEMPLATE_VERSION}"
 
 if [ -f "${LOAD_FILE}" ]; then
@@ -126,6 +126,14 @@ if [ -r "${DOTFILES_DIR}/configurations/themes/fzf/catppuccin-mocha.sh" ]; then
 fi
 
 # === Shell-specific setup ===
+# atuin only for a shell a person types in. An agent shell (Claude Code sets CLAUDECODE,
+# opencode sets OPENCODE; both are inherited by every child shell) or a non-interactive
+# shell gets no atuin hooks, so nothing it runs is recorded. See doc/atuin.md, "Agent shells".
+_dotfiles_atuin_ok=1
+case "$-" in *i*) ;; *) _dotfiles_atuin_ok=0 ;; esac
+[ -n "${CLAUDECODE:-}" ] && _dotfiles_atuin_ok=0
+[ -n "${OPENCODE:-}" ] && _dotfiles_atuin_ok=0
+
 if [ -n "${ZSH_VERSION:-}" ]; then
     # --- zsh -----------------------------------------------------------------
 
@@ -208,7 +216,7 @@ if [ -n "${ZSH_VERSION:-}" ]; then
     # belt-and-braces half: atuin's ^R wins even if that export is ever lost.
     # Alt+C is off the same way (FZF_ALT_C_COMMAND=""). Ctrl+T and `**<Tab>` stay fzf.
     command -v fzf      >/dev/null 2>&1 && eval "$(fzf --zsh 2>/dev/null)"
-    if command -v atuin >/dev/null 2>&1; then
+    if [ "${_dotfiles_atuin_ok}" = 1 ] && command -v atuin >/dev/null 2>&1; then
         # --disable-up-arrow: atuin's Up opens an inline TUI (Enter selects, 2nd Enter
         # runs). Up/Down are our own widgets below: no picker, they fill BUFFER.
         eval "$(atuin init zsh --disable-up-arrow)"
@@ -371,7 +379,7 @@ elif [ -n "${BASH_VERSION:-}" ]; then
     [ -r "${HOME}/.bash-preexec.sh" ] && . "${HOME}/.bash-preexec.sh"
 
     command -v starship >/dev/null 2>&1 && eval "$(starship init bash)"
-    command -v atuin    >/dev/null 2>&1 && eval "$(atuin init bash --disable-up-arrow)"
+    [ "${_dotfiles_atuin_ok}" = 1 ] && command -v atuin >/dev/null 2>&1 && eval "$(atuin init bash --disable-up-arrow)"
     command -v zoxide   >/dev/null 2>&1 && eval "$(zoxide init bash)"
 
     # fzf bash key bindings + completion — package layout varies per OS.

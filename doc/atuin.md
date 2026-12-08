@@ -80,6 +80,46 @@ splits a record at the FIRST and SECOND tab only, because a command can hold tab
 
 `--filter-mode global` keeps the policy below: Up never hides history. The list holds at most 1000 matching commands.
 
+## Agent shells are not recorded
+
+atuin must record what you type. It must not record what an AI agent runs. Two separate writers exist. Each has its
+own stop.
+
+| Writer | How it records | Stop |
+| --- | --- | --- |
+| `atuin hook claude-code` | Claude Code runs it as a `PreToolUse`, `PostToolUse` and `PostToolUseFailure` hook on each Bash call. It writes the row with author `claude-code`. The shell is non-interactive and has no zsh hook, so this was the only writer. | The three hook entries are not in `configurations/claude/settings.json`. |
+| zsh/bash hooks from `atuin init` | `preexec` and `precmd` in an interactive shell. | `scripts/init-load` skips `atuin init` in an agent shell and in a non-interactive shell. |
+
+`scripts/init-load` detects an agent shell with these checks:
+
+| Check | True when | Result |
+| --- | --- | --- |
+| `case "$-" in *i*` | The shell is interactive | If false, no atuin |
+| `CLAUDECODE` set | Claude Code started the shell (the variable is inherited by every child shell) | No atuin |
+| `OPENCODE` set | opencode started the shell (`OPENCODE=1` in `packages/opencode/src/index.ts`; also `AGENT=1`) | No atuin |
+
+Your own pane shell does not have these variables, so it still records. An agent shell inherits `ATUIN_SESSION` from the
+pane shell. That does not matter, because no hook runs in the agent shell.
+
+Test (throwaway `HOME` and `ATUIN_DB_PATH`, daemon off). Only the plain interactive shell wrote a row:
+
+| Command | Recorded |
+| --- | --- |
+| `zsh -i` (plain) | yes |
+| `CLAUDECODE=1 zsh -i` | no |
+| `OPENCODE=1 zsh -i` | no |
+| `CLAUDECODE=1 zsh -lc '…'` | no |
+| `zsh -lc '…'` (plain) | no |
+
+Feeding a `PreToolUse` and a `PostToolUse` event to `atuin hook claude-code` wrote a row with author `claude-code`.
+This proves that the hook is the writer.
+
+Rows that agents wrote before this change stay in the database. Find them with `atuin search --author '$all-agent'`.
+This change does not delete them.
+
+`configurations/claude/settings.json` takes effect through the `~/.claude/settings.json` symlink. It reaches the main
+checkout only after the merge.
+
 ## Policy: no surface may HIDE history
 
 Three UI surfaces read the same local history DB (`~/.local/share/atuin/history.db`). All three are **global**. A
