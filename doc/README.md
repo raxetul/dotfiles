@@ -47,6 +47,7 @@ graph TD
 | `scripts/claude-reset.sh` | [claude-folder-reset.md](claude-folder-reset.md) — fully automatic, backup-first `~/.claude` cleanup |
 | `scripts/agent-skills` | [agent-skills.md](agent-skills.md) — global skills repo shared by Claude Code + opencode, its private mirror |
 | `scripts/add-ssh-key-for-host` | (inline help via `--help`) — add an SSH key entry + `IdentityFile` block for a host in `~/.ssh/config` |
+| `scripts/add-git-ssh-key` | (inline help via `--help`) — same as `add-ssh-key-for-host` for git hosts: an ECDSA P-384 key (`ssh-keygen -t ecdsa -b 384`) named `<alias>-ecdsa-p384`, `User git`, `IdentitiesOnly yes` |
 | `scripts/backup-configs.sh` | (inline help via `--help`) — scoped pre-symlink backup of repo-managed configs (dry-run default, `--apply` to run) |
 | `scripts/ssh-gen` | (inline help via `--help`) — generate an ed25519 SSH key in `~/.ssh/` |
 | `scripts/ssh-get-pub-key` | (inline help via `--help`) — print the public half of a named SSH key in `~/.ssh/` |
