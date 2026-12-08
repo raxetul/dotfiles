@@ -8,7 +8,7 @@ usage() {
     printf '  hostname    IP address or hostname (used as HostName)\n' >&2
     printf '  user        SSH username (optional)\n' >&2
     printf '  host-alias  Base alias (defaults to hostname)\n\n' >&2
-    printf 'The Host alias in ~/.ssh/config becomes <host-alias>-<type> (for example example.org-p384).\n' >&2
+    printf 'The Host alias in ~/.ssh/config becomes <host-alias>-<type>.\n' >&2
     printf 'The key is ~/.ssh/<host-alias>_<type>. <type> is the short key type from ssh-gen.\n' >&2
     exit 1
 }
