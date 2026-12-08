@@ -7,7 +7,9 @@ usage() {
     printf 'Usage: %s <hostname> [user] [host-alias]\n\n' "$(basename "$0")" >&2
     printf '  hostname    IP address or hostname (used as HostName)\n' >&2
     printf '  user        SSH username (optional)\n' >&2
-    printf '  host-alias  Alias for Host directive (defaults to hostname)\n' >&2
+    printf '  host-alias  Base alias (defaults to hostname)\n\n' >&2
+    printf 'The Host alias in ~/.ssh/config becomes <host-alias>-<type> (for example example.org-p384).\n' >&2
+    printf 'The key is ~/.ssh/<host-alias>_<type>. <type> is the short key type from ssh-gen.\n' >&2
     exit 1
 }
 
@@ -18,14 +20,20 @@ fi
 HOSTNAME="$1"
 USER="${2:-}"
 HOST_ALIAS="${3:-$HOSTNAME}"
-# Keep an existing legacy (unsuffixed) key; otherwise use the key from ssh-gen (name set below).
-if [ -f "$HOME/.ssh/$HOST_ALIAS" ]; then
-    KEY_FILE="$HOST_ALIAS"
-    LEGACY_KEY=1
-else
-    KEY_FILE=""
-    LEGACY_KEY=0
+
+# the key type comes first: it is part of the Host alias
+if ! command -v ssh-gen >/dev/null 2>&1; then
+    printf 'Error: ssh-gen not found in PATH.\n' >&2
+    exit 1
 fi
+
+if ! KEY_TYPE="$(ssh-gen --type)" || [ -z "$KEY_TYPE" ]; then
+    printf 'Error: ssh-gen returned no key type.\n' >&2
+    exit 1
+fi
+
+FULL_ALIAS="${HOST_ALIAS}-${KEY_TYPE}"
+KEY_FILE="${HOST_ALIAS}_${KEY_TYPE}"
 
 # setup ssh directory and config
 mkdir -p "$HOME/.ssh"
@@ -33,26 +41,16 @@ chmod 700 "$HOME/.ssh"
 touch "$CONFIG_FILE"
 chmod 600 "$CONFIG_FILE"
 
-# skip if host already configured
-if grep -Fxq "Host ${HOST_ALIAS}" "$CONFIG_FILE" 2>/dev/null; then
-    printf 'Host alias "%s" already exists in %s, skipping.\n' "$HOST_ALIAS" "$CONFIG_FILE"
+# skip if the suffixed host already exists (an old unsuffixed "Host <alias>" does not count)
+if grep -Fxq "Host ${FULL_ALIAS}" "$CONFIG_FILE" 2>/dev/null; then
+    printf 'Host alias "%s" already exists in %s, skipping.\n' "$FULL_ALIAS" "$CONFIG_FILE"
     exit 0
 fi
 
-# generate ssh key
-if ! command -v ssh-gen >/dev/null 2>&1; then
-    printf 'Error: ssh-gen not found in PATH.\n' >&2
+# generate the typed key (ssh-gen skips it if the file exists, so an existing key is reused)
+if ! ssh-gen "$HOST_ALIAS" >/dev/null; then
+    printf 'Error: ssh-gen failed for key "%s".\n' "$HOST_ALIAS" >&2
     exit 1
-fi
-
-if [ "$LEGACY_KEY" -eq 1 ]; then
-    printf 'Existing key "%s" found, using it (no new key generated).\n' "$HOME/.ssh/$KEY_FILE"
-else
-    if ! KEY_TYPE="$(ssh-gen "$HOST_ALIAS")" || [ -z "$KEY_TYPE" ]; then
-        printf 'Error: ssh-gen failed or returned no key type for key "%s".\n' "$HOST_ALIAS" >&2
-        exit 1
-    fi
-    KEY_FILE="${HOST_ALIAS}_${KEY_TYPE}"
 fi
 
 # append host block to ssh config
@@ -73,7 +71,7 @@ fi
     if [ "$NEEDS_BLANK_LINE" -eq 1 ]; then
         printf '\n'
     fi
-    printf 'Host %s\n' "$HOST_ALIAS"
+    printf 'Host %s\n' "$FULL_ALIAS"
     printf '\tHostName %s\n' "$HOSTNAME"
     printf '\tIdentityFile ~/.ssh/%s\n' "$KEY_FILE"
     printf '\tIdentitiesOnly yes\n'
@@ -81,3 +79,8 @@ fi
         printf '\tUser %s\n' "$USER"
     fi
 } >> "$CONFIG_FILE"
+
+printf 'Added Host "%s" to %s.\n' "$FULL_ALIAS" "$CONFIG_FILE"
+printf 'Connect with: ssh %s\n' "$FULL_ALIAS"
+printf 'Public key (upload it to the host):\n'
+cat "$HOME/.ssh/${KEY_FILE}.pub"
