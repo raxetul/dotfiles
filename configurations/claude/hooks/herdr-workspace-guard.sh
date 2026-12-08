@@ -274,7 +274,7 @@ prefix_re='(^|[;&|]|&&|\|\||\{[[:space:]]|[[:space:]](then|do|else)[[:space:]])[
 # translating the set char-by-char (not word-by-word) is correct.
 while IFS= read -r raw_clause; do
   [ -n "$raw_clause" ] || continue
-  printf '%s' "$raw_clause" | grep -Eq "$prefix_re" || continue
+  grep -Eq "$prefix_re" <<<"$raw_clause" || continue
 
   # Strip everything up to and including the matched `herdr␠` so verb regexes
   # below can anchor at the start of the remaining text.

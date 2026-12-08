@@ -146,7 +146,7 @@ cmd_spawn() {
 # name_taken <candidate> <newline-separated-pool> — true if <candidate> is
 # already an agent name somewhere in <pool>.
 name_taken() {
-  printf '%s\n' "$2" | grep -qxF "$1"
+  grep -qxF "$1" <<<"$2"
 }
 
 cmd_name() {

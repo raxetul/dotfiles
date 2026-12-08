@@ -36,12 +36,12 @@ if [ "${DRY_RUN:-0}" = "1" ]; then
     exit 0
 fi
 
-if ! brew tap | grep -qx "anomalyco/tap"; then
+if ! grep -qx "anomalyco/tap" < <(brew tap); then
     echo "==> tapping anomalyco/tap (opencode)"
     brew tap anomalyco/tap
 fi
 
-if ! brew trust --json=v1 2>/dev/null | grep -q "anomalyco/tap"; then
+if ! grep -q "anomalyco/tap" < <(brew trust --json=v1 2>/dev/null); then
     echo "==> trusting anomalyco/tap (approved by the lead 2026-09-02)"
     brew trust --tap anomalyco/tap
 fi

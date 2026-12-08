@@ -21,7 +21,7 @@ RELEASE_URL="https://github.com/ryanoasis/nerd-fonts/releases/latest/download/Je
 
 # 1. Already available (native package or earlier run)? Nothing to do.
 if command -v fc-list >/dev/null 2>&1 \
-   && fc-list : family 2>/dev/null | grep -qi "JetBrainsMono Nerd Font"; then
+   && grep -qi "JetBrainsMono Nerd Font" < <(fc-list : family 2>/dev/null); then
     echo "JetBrainsMono Nerd Font already present — skip"
     exit 0
 fi

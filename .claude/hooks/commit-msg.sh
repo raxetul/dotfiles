@@ -38,7 +38,7 @@ first_line="$(printf '%s\n' "${msg}" | grep -v '^#' | head -n1)"
 # Keep this regex in lockstep with configurations/lefthook.yml.
 PATTERN='^(feat|fix|refactor|chore|docs|style|perf|build|ci|test|revert)(\([a-z0-9_/.-]+\))?!?: .+'
 
-if printf '%s' "${first_line}" | grep -qE "${PATTERN}"; then
+if grep -qE "${PATTERN}" <<<"${first_line}"; then
     exit 0
 fi
 

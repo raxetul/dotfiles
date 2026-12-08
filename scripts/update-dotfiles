@@ -502,7 +502,7 @@ stage_configurations_atuin_daemon() {
     if ! command -v atuin >/dev/null 2>&1; then
         return 0
     fi
-    if ! atuin --help 2>&1 | grep -q '^[[:space:]]*daemon'; then
+    if ! grep -q '^[[:space:]]*daemon' < <(atuin --help 2>&1); then
         return 0
     fi
     note "atuin daemon restart"

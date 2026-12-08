@@ -185,7 +185,7 @@ context_usage() {
   used=0
   if [ -n "$transcript" ] && [ -f "$transcript" ]; then
     local line i cc cr
-    line="$(tac "$transcript" 2>/dev/null | grep -m1 '"input_tokens"' || true)"
+    line="$(grep -m1 '"input_tokens"' < <(tac "$transcript" 2>/dev/null) || true)"
     if [ -n "$line" ]; then
       read -r i cc cr < <(printf '%s' "$line" | jq -r \
         '.message.usage | "\(.input_tokens // 0) \(.cache_creation_input_tokens // 0) \(.cache_read_input_tokens // 0)"' 2>/dev/null)
@@ -193,7 +193,7 @@ context_usage() {
     fi
   fi
   if [ -n "${CLAUDE_CONTEXT_WINDOW:-}" ]; then win="$CLAUDE_CONTEXT_WINDOW"
-  elif printf '%s' "$model_id" | grep -qi '1m'; then win=1000000
+  elif grep -qi '1m' <<<"$model_id"; then win=1000000
   elif [ "$used" -gt 200000 ]; then win=1000000
   else win=200000; fi
 }

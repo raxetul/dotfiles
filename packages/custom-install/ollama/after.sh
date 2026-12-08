@@ -22,7 +22,7 @@ if [ "$(uname)" = "Darwin" ]; then
     if ! command -v brew >/dev/null 2>&1 || ! brew list --formula ollama >/dev/null 2>&1; then
         exit 0
     fi
-    if brew services list 2>/dev/null | grep -qE '^ollama\s+started'; then
+    if grep -qE '^ollama\s+started' < <(brew services list 2>/dev/null); then
         exit 0
     fi
     echo "==> starting brew's ollama service"

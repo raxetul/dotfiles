@@ -101,7 +101,7 @@ case "${1:-}" in
       || die "main checkout must be on branch main (run: git checkout main)"
     git show-ref --verify --quiet "refs/heads/$br" || die "no such branch: $br"
     have_wt=0
-    git worktree list --porcelain | grep -qxF "worktree $wt_path" && have_wt=1
+    grep -qxF "worktree $wt_path" < <(git worktree list --porcelain) && have_wt=1
     if [ "$have_wt" = 1 ]; then
       dirty="$(git -C "$wt_path" status --porcelain | grep -v -E '^\?\? TASK-[^/]*\.md$' || true)"
       [ -z "$dirty" ] || die "worktree $wt_path is dirty — commit or remove these first:
@@ -154,7 +154,7 @@ esac
 wt_path="$wt_base/$(slug "$branch")"
 mkdir -p "$wt_base"
 
-if git worktree list --porcelain | grep -qxF "worktree $wt_path"; then
+if grep -qxF "worktree $wt_path" < <(git worktree list --porcelain); then
   printf 'reusing existing worktree %s\n' "$wt_path"
 elif git show-ref --verify --quiet "refs/heads/$branch"; then
   git worktree add "$wt_path" "$branch"            # existing branch

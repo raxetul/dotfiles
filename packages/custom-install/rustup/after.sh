@@ -157,7 +157,7 @@ _installed_crates() {
 }
 
 _is_installed() {
-    _installed_crates | grep -qx "$1"
+    grep -qx "$1" < <(_installed_crates)
 }
 
 _install_one() {

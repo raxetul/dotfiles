@@ -34,7 +34,7 @@ fi
 "$PHASES" detect "$dir" >/dev/null 2>&1 || exit_ok
 
 # Don't open a second pane if one already exists (any window in this session).
-if tmux list-panes -s -F '#{pane_title}' 2>/dev/null | grep -qx "$MARKER"; then
+if grep -qx "$MARKER" < <(tmux list-panes -s -F '#{pane_title}' 2>/dev/null); then
   exit_ok
 fi
 
