@@ -32,7 +32,7 @@ LOAD_FILE="${PER_USER_DIR}/load"
 # bump this and the marker line baked into the generated load file. The
 # detection block below checks for the current marker; an existing
 # load file that doesn't contain it is treated as outdated.
-TEMPLATE_VERSION=7
+TEMPLATE_VERSION=8
 TEMPLATE_MARKER="# load template-version: ${TEMPLATE_VERSION}"
 
 if [ -f "${LOAD_FILE}" ]; then
@@ -221,7 +221,7 @@ if [ -n "${ZSH_VERSION:-}" ]; then
 
         # Up/Down = step through atuin history IN the line (BUFFER), no picker.
         # First Up: remember what was typed (prefix), load the matching commands once
-        # (this shell's own first, then other shells', each newest first, deduped), show
+        # (this shell's, then this folder's, then the rest, each newest first, deduped), show
         # the first. Further Up: next older. Down: next newer; past the newest it restores
         # the typed prefix. Any edit (BUFFER differs from what we set) or a new prompt
         # (precmd) drops the list. Enter selects (below). Multi-line buffer with no walk
@@ -238,39 +238,53 @@ if [ -n "${ZSH_VERSION:-}" ]; then
         }
 
         # One call, global, oldest first (atuin prints the newest LAST). Each record is
-        # "session<TAB>command", NUL-ended. Split at the FIRST tab only: commands can hold
-        # tabs and newlines. Walk the records from the end: this shell's own first, then
-        # the rest. A command that repeats keeps its first (newest) place.
+        # "session<TAB>directory<TAB>command", NUL-ended. Split at the FIRST and SECOND tab
+        # only: commands can hold tabs and newlines. Walk the records from the end into
+        # three lists, then join them:
+        #   1. this shell ($ATUIN_SESSION), any folder
+        #   2. this folder ($PWD at walk start), other shells
+        #   3. everything else
+        # A command that repeats keeps its first place across the three lists.
         # --filter-mode session is ignored by non-interactive `atuin search`, so the
-        # session split happens here.
+        # split happens here.
         _atuin_walk_load() {
-            local out rec cmd i
-            local -a recs own other
-            local -A seen_own seen_other
+            local out rec rest sess dir cmd i here="${PWD}"
+            local -a recs l1 l2 l3
+            local -A s1 s2 s3
             _atuin_walk_reset
             _atuin_walk_prefix="${BUFFER}"
             out="$(atuin search --print0 --limit 1000 --search-mode prefix --filter-mode global \
-                --format '{session}\t{command}' -- "${_atuin_walk_prefix}" 2>/dev/null)"
+                --format '{session}\t{directory}\t{command}' -- "${_atuin_walk_prefix}" 2>/dev/null)"
             recs=("${(@0)out}")
             for (( i = ${#recs}; i >= 1; i-- )); do
                 rec="${recs[i]}"
                 [[ -n "${rec}" ]] || continue
-                cmd="${rec#*$'\t'}"
-                if [[ -n "${ATUIN_SESSION-}" && "${rec%%$'\t'*}" == "${ATUIN_SESSION}" ]]; then
-                    [[ -n "${seen_own[$cmd]-}" ]] && continue
-                    seen_own[$cmd]=1
-                    own+=("${cmd}")
+                sess="${rec%%$'\t'*}"
+                rest="${rec#*$'\t'}"
+                dir="${rest%%$'\t'*}"
+                cmd="${rest#*$'\t'}"
+                if [[ -n "${ATUIN_SESSION-}" && "${sess}" == "${ATUIN_SESSION}" ]]; then
+                    [[ -n "${s1[$cmd]-}" ]] && continue
+                    s1[$cmd]=1
+                    l1+=("${cmd}")
+                elif [[ "${dir}" == "${here}" ]]; then
+                    [[ -n "${s2[$cmd]-}" ]] && continue
+                    s2[$cmd]=1
+                    l2+=("${cmd}")
                 else
-                    [[ -n "${seen_other[$cmd]-}" ]] && continue
-                    seen_other[$cmd]=1
-                    other+=("${cmd}")
+                    [[ -n "${s3[$cmd]-}" ]] && continue
+                    s3[$cmd]=1
+                    l3+=("${cmd}")
                 fi
             done
-            # Pass 2 drops what pass 1 already shows.
-            for cmd in "${other[@]}"; do
-                [[ -n "${seen_own[$cmd]-}" ]] || own+=("${cmd}")
+            # Later lists drop what an earlier list already shows.
+            for cmd in "${l2[@]}"; do
+                [[ -n "${s1[$cmd]-}" ]] || l1+=("${cmd}")
             done
-            _atuin_walk_list=("${own[@]}")
+            for cmd in "${l3[@]}"; do
+                [[ -n "${s1[$cmd]-}" || -n "${s2[$cmd]-}" ]] || l1+=("${cmd}")
+            done
+            _atuin_walk_list=("${l1[@]}")
         }
 
         _atuin_walk_show() {
