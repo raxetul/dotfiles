@@ -69,6 +69,6 @@
   },
   "tui": "fullscreen",
   "theme": "custom:one-dark",
-  "teammateMode": "tmux",
-  "switchModelsOnFlag": true
+  "switchModelsOnFlag": true,
+  "teammateMode": "tmux"
 }
