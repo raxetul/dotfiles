@@ -1,0 +1,228 @@
+#!/bin/sh
+# scripts/project-browse — start/stop a read-only project file + docs viewer.
+#
+# USAGE
+#   project-browse start [--root DIR] [--port N]
+#   project-browse stop [--port N]
+#   project-browse status
+#   project-browse --help
+#
+# Docs: doc/project-browse.md. The server is project-browse.d/server.py (python3, stdlib only).
+
+set -eu
+
+DEFAULT_PORT=8765
+STATE_DIR="${HOME}/.local/state/project-browse"
+
+# Resolve the real script location (the scripts/ dir is symlinked to ~/.scripts).
+SELF="$(readlink -f "$0")"
+SERVER="$(dirname "${SELF}")/project-browse.d/server.py"
+
+usage() {
+  cat <<'USAGE'
+Usage: project-browse <command> [options]
+
+Commands:
+  start [--root DIR] [--port N]   Start a viewer in the background (default root: git top-level of $PWD, else $PWD;
+                                  default port: 8765). Prints the local URL and the ssh tunnel line.
+  stop [--port N]                 Stop the viewer on that port. Without --port: stop every viewer you started.
+  status                          List the viewers you started.
+  --help                          Show this help.
+
+The server listens on 127.0.0.1 only. Reach it from your own computer with the tunnel line `start` prints.
+USAGE
+}
+
+die() {
+  printf 'project-browse: %s\n' "$*" >&2
+  exit 1
+}
+
+check_port() {
+  case "$1" in
+    '' | *[!0-9]*) die "invalid port: $1" ;;
+  esac
+  { [ "$1" -ge 1024 ] && [ "$1" -le 65535 ]; } || die "port must be 1024-65535: $1"
+}
+
+# state_get FILE KEY -> value
+state_get() {
+  sed -n "s/^$2=//p" "$1" | head -n 1
+}
+
+# alive PID -> true when PID is a running project-browse server (guards against pid reuse)
+alive() {
+  { [ -n "$1" ] && kill -0 "$1" 2>/dev/null; } || return 1
+  if [ -r "/proc/$1/cmdline" ]; then
+    tr '\0' ' ' <"/proc/$1/cmdline" | grep -q 'project-browse.d/server.py' || return 1
+  fi
+  return 0
+}
+
+print_urls() {
+  printf 'URL:    http://127.0.0.1:%s/\n' "$1"
+  printf 'Tunnel (run on your own computer):\n  ssh -N -L %s:127.0.0.1:%s <server>\n' "$1" "$1"
+  printf 'Then open http://127.0.0.1:%s/ in your browser.\n' "$1"
+}
+
+cmd_start() {
+  root=''
+  port="${DEFAULT_PORT}"
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --root)
+        [ $# -ge 2 ] || die "--root needs a value"
+        root="$2"
+        shift 2
+        ;;
+      --port)
+        [ $# -ge 2 ] || die "--port needs a value"
+        port="$2"
+        shift 2
+        ;;
+      *) die "unknown option: $1" ;;
+    esac
+  done
+  check_port "${port}"
+  if [ -z "${root}" ]; then
+    root="$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)"
+  fi
+  [ -d "${root}" ] || die "root is not a directory: ${root}"
+  root="$(cd -P "${root}" && pwd -P)"
+  command -v python3 >/dev/null 2>&1 || die "python3 not found"
+  [ -f "${SERVER}" ] || die "server not found: ${SERVER}"
+
+  mkdir -p "${STATE_DIR}"
+  chmod 700 "${STATE_DIR}"
+  sf="${STATE_DIR}/${port}.state"
+  if [ -f "${sf}" ]; then
+    old_pid="$(state_get "${sf}" pid)"
+    old_root="$(state_get "${sf}" root)"
+    if alive "${old_pid}"; then
+      if [ "${old_root}" = "${root}" ]; then
+        printf 'Already running (pid %s) for %s\n' "${old_pid}" "${root}"
+        print_urls "${port}"
+        return 0
+      fi
+      die "port ${port} already serves ${old_root}. Use --port to pick another port, or stop it first."
+    fi
+    rm -f "${sf}"
+  fi
+
+  log="${STATE_DIR}/${port}.log"
+  if command -v setsid >/dev/null 2>&1; then
+    setsid python3 -I "${SERVER}" --root "${root}" --port "${port}" >"${log}" 2>&1 </dev/null &
+  else
+    nohup python3 -I "${SERVER}" --root "${root}" --port "${port}" >"${log}" 2>&1 </dev/null &
+  fi
+  pid=$!
+
+  # Wait up to ~5 s for the listener, or for an early exit (for example: port taken).
+  i=0
+  while [ "${i}" -lt 50 ]; do
+    if ! kill -0 "${pid}" 2>/dev/null; then
+      printf 'project-browse: server exited at start. Log:\n' >&2
+      tail -n 5 "${log}" >&2
+      rm -f "${log}"
+      exit 1
+    fi
+    if python3 -I -c "import socket,sys; socket.create_connection(('127.0.0.1', int(sys.argv[1])), 0.2).close()" \
+      "${port}" 2>/dev/null; then
+      break
+    fi
+    i=$((i + 1))
+    sleep 0.1
+  done
+  if [ "${i}" -ge 50 ]; then
+    kill "${pid}" 2>/dev/null || true
+    die "server did not start in time. Log: ${log}"
+  fi
+
+  printf 'pid=%s\nport=%s\nroot=%s\n' "${pid}" "${port}" "${root}" >"${sf}"
+  printf 'Started (pid %s) for %s\n' "${pid}" "${root}"
+  print_urls "${port}"
+}
+
+stop_one() {
+  sf="$1"
+  pid="$(state_get "${sf}" pid)"
+  port="$(state_get "${sf}" port)"
+  if alive "${pid}"; then
+    kill "${pid}" 2>/dev/null || true
+    i=0
+    while [ "${i}" -lt 30 ] && kill -0 "${pid}" 2>/dev/null; do
+      i=$((i + 1))
+      sleep 0.1
+    done
+    if kill -0 "${pid}" 2>/dev/null; then
+      kill -9 "${pid}" 2>/dev/null || true
+    fi
+    printf 'Stopped viewer on port %s (pid %s)\n' "${port}" "${pid}"
+  else
+    printf 'Viewer on port %s was not running; state removed\n' "${port}"
+  fi
+  rm -f "${sf}" "${STATE_DIR}/${port}.log"
+}
+
+cmd_stop() {
+  port=''
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --port)
+        [ $# -ge 2 ] || die "--port needs a value"
+        port="$2"
+        shift 2
+        ;;
+      *) die "unknown option: $1" ;;
+    esac
+  done
+  if [ -n "${port}" ]; then
+    check_port "${port}"
+    if [ ! -f "${STATE_DIR}/${port}.state" ]; then
+      printf 'No viewer recorded on port %s\n' "${port}"
+      return 0
+    fi
+    stop_one "${STATE_DIR}/${port}.state"
+    return 0
+  fi
+  found=0
+  for sf in "${STATE_DIR}"/*.state; do
+    [ -f "${sf}" ] || continue
+    found=1
+    stop_one "${sf}"
+  done
+  [ "${found}" -eq 1 ] || printf 'No viewers recorded\n'
+}
+
+cmd_status() {
+  found=0
+  for sf in "${STATE_DIR}"/*.state; do
+    [ -f "${sf}" ] || continue
+    pid="$(state_get "${sf}" pid)"
+    port="$(state_get "${sf}" port)"
+    if alive "${pid}"; then
+      found=1
+      printf 'port %s  pid %s  root %s  http://127.0.0.1:%s/\n' "${port}" "${pid}" "$(state_get "${sf}" root)" "${port}"
+    else
+      rm -f "${sf}" "${STATE_DIR}/${port}.log"
+    fi
+  done
+  [ "${found}" -eq 1 ] || printf 'No viewers running\n'
+}
+
+if [ $# -lt 1 ]; then
+  usage >&2
+  exit 1
+fi
+sub="$1"
+shift
+case "${sub}" in
+  start) cmd_start "$@" ;;
+  stop) cmd_stop "$@" ;;
+  status) cmd_status "$@" ;;
+  -h | --help | help) usage ;;
+  *)
+    usage >&2
+    exit 1
+    ;;
+esac

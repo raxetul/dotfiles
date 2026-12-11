@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>project-browse</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<aside id="side">
+  <header>
+    <div id="root-name"></div>
+    <div id="tabs" role="tablist">
+      <button role="tab" id="tab-docs" data-tab="docs" aria-selected="true">Docs</button>
+      <button role="tab" id="tab-files" data-tab="files" aria-selected="false">Files</button>
+    </div>
+    <input id="filter" type="search" placeholder="Filter…" aria-label="Filter">
+  </header>
+  <nav id="nav" aria-label="Project navigation"></nav>
+</aside>
+<main id="main">
+  <div id="crumb"></div>
+  <article id="content"><p class="muted">Choose a file on the left.</p></article>
+</main>
+<script src="/vendor/marked.umd.js"></script>
+<script src="/vendor/mermaid.min.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
