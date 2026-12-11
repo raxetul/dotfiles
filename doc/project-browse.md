@@ -117,7 +117,13 @@ Hidden list (one place: `HIDDEN_DIRS` and `HIDDEN_FILE_GLOBS` in `server.py`; ma
 
 Limits to know:
 
-- A file that `.gitignore` excludes is absent from the Files tab, but a direct request by path still works
-  (it is not on the hidden list).
+- In a git work tree, the server serves a file only if it is in the Files-tab set (tracked, or untracked and not
+  ignored). Every other path, an ignored file included, answers `404`, the same as a missing file. This holds
+  for all file routes. The hidden list above still applies on top, also to tracked files.
+- The set is read with `git ls-files --cached --others --exclude-standard` (fixed arguments, run in the root).
+  It is cached for 3 seconds and is refreshed on each Files-tab load. A new file can take up to 3 seconds to
+  become fetchable. A symlink is checked by its target path too.
+- If `git` fails in a git root, the request is refused (fail closed) and the Files tab is empty.
+- A root that is not in a git work tree is unchanged: hidden list and containment in the root only.
 - The viewer has no login. Anyone who can reach `127.0.0.1:<port>` on the server can read the project.
   Do not run it on a shared server for a project that other users must not read.

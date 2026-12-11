@@ -11,6 +11,8 @@ import mimetypes
 import os
 import subprocess
 import sys
+import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlsplit
 
@@ -19,6 +21,8 @@ STATIC = os.path.join(HERE, "static")
 BIND_HOST = "127.0.0.1"
 MAX_TEXT_BYTES = 2 * 1024 * 1024
 MAX_TREE_FILES = 50000
+# How long the git allowed set is reused. A new file shows up within this window.
+ALLOWED_TTL_SECONDS = 3.0
 
 # The ONE place that lists what is always hidden and refused (listing AND fetch).
 # Directory names match any path component. File globs match the base name.
@@ -50,6 +54,55 @@ def is_hidden(rel):
 class Project:
     def __init__(self, root):
         self.root = os.path.realpath(root)
+        self.is_git = self._detect_git()
+        self._lock = threading.Lock()
+        self._allowed = None  # frozenset of root-relative paths; None = unknown
+        self._allowed_at = 0.0
+
+    def _detect_git(self):
+        """True when root is inside a git work tree (root may be a subdirectory of it)."""
+        cmd = ["git", "rev-parse", "--is-inside-work-tree"]
+        try:
+            res = subprocess.run(cmd, cwd=self.root, capture_output=True, timeout=30, check=True)
+        except subprocess.CalledProcessError:
+            return False  # git ran and says: not a work tree
+        except (OSError, subprocess.SubprocessError):
+            # git is missing or hung. Look for a .git on the way up, so a repo is never served open.
+            here = self.root
+            while True:
+                if os.path.lexists(os.path.join(here, ".git")):
+                    return True
+                parent = os.path.dirname(here)
+                if parent == here:
+                    return False
+                here = parent
+        return res.stdout.strip() == b"true"
+
+    def allowed_set(self, force=False):
+        """The set of files the server may serve in a git root: the same set the Files tab lists.
+
+        Returns None when git fails, so the caller refuses (fail closed). Thread-safe.
+        """
+        with self._lock:
+            fresh = self._allowed is not None and time.monotonic() - self._allowed_at < ALLOWED_TTL_SECONDS
+            if force or not fresh:
+                files = self._git_files()
+                if files is None:
+                    self._allowed = None
+                    return None
+                self._allowed = frozenset(files)
+                self._allowed_at = time.monotonic()
+            return self._allowed
+
+    def is_served(self, real):
+        """Final gate for a resolved real path. Non-git root: always True (hidden list + containment only)."""
+        if not self.is_git:
+            return True
+        allowed = self.allowed_set()
+        if allowed is None:
+            return False
+        rel = os.path.relpath(real, self.root).replace(os.sep, "/")
+        return rel in allowed
 
     def resolve(self, rel):
         """Map a request-relative path to a real file inside root, else None."""
@@ -71,8 +124,10 @@ class Project:
 
     def list_files(self):
         """Root-relative file paths, hidden entries removed, sorted."""
-        files = self._git_files()
-        if files is None:
+        if self.is_git:
+            allowed = self.allowed_set(force=True)
+            files = sorted(allowed) if allowed is not None else []  # git failed: list nothing
+        else:
             files = self._walk_files()
         out = []
         for rel in files:
@@ -81,7 +136,8 @@ class Project:
             full = os.path.join(self.root, rel)
             if not os.path.isfile(full):
                 continue
-            if self.resolve(rel) is None:
+            real = self.resolve(rel)
+            if real is None or not self.is_served(real):
                 continue
             out.append(rel)
             if len(out) >= MAX_TREE_FILES:
@@ -89,8 +145,7 @@ class Project:
         return sorted(set(out), key=lambda p: (p.lower(), p))
 
     def _git_files(self):
-        if not os.path.isdir(os.path.join(self.root, ".git")) and not os.path.isfile(os.path.join(self.root, ".git")):
-            return None
+        """Tracked and untracked-not-ignored paths, or None when git fails."""
         cmd = ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"]
         try:
             res = subprocess.run(cmd, cwd=self.root, capture_output=True, timeout=30, check=True)
@@ -216,7 +271,8 @@ class Handler(BaseHTTPRequestHandler):
         if real is None:
             self._err(403, "forbidden")
             return None
-        if not os.path.isfile(real):
+        # Git root: a file outside the Files-tab set (ignored, or git failed) answers 404, like a missing file.
+        if not self.project.is_served(real) or not os.path.isfile(real):
             self._err(404, "not found")
             return None
         return real
