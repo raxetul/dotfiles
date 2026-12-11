@@ -47,9 +47,13 @@ ssh-get-pub-key <name>               # prints ~/.ssh/<name>.pub, else ~/.ssh/<na
 add-ssh-key-for-host <host> [user] [alias]
 ```
 
-`add-ssh-key-for-host` uses an existing `~/.ssh/<alias>` key if one is there. Otherwise it runs `ssh-gen <alias>`
-and writes `IdentityFile ~/.ssh/<alias>_<type>`, where `<type>` is the output of `ssh-gen`.
-The `Host` block also gets `IdentitiesOnly yes`, so ssh offers only that key to the host.
+`add-ssh-key-for-host` first gets the key type with `ssh-gen --type`. It writes the `Host` alias as
+`<alias>-<type>` (for example `example.org-p384`) and uses the key `~/.ssh/<alias>_<type>`.
+It runs `ssh-gen <alias>`, which skips key creation if the file exists, so an existing typed key is reused.
+The alias check uses the suffixed name. An old `Host <alias>` block or `~/.ssh/<alias>` key does not block the
+script, and the script never changes or deletes them.
+The block also gets `IdentitiesOnly yes`, so ssh offers only that key to the host.
+At the end the script prints `ssh <alias>-<type>` and the public key, so you can upload it.
 
 `mldsa-gen` needs OpenSSL 3.5 or newer. It checks for ML-DSA support and stops with an error if it is missing.
 
