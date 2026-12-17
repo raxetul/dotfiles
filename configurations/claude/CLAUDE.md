@@ -469,6 +469,14 @@ A public skill lives in its own repo, with any owner. `agent-skills` then
 pins it as a submodule: run `scripts/agent-skills external add <url>`.
 Do not ask me to make a skill public. Do not guess that it is public.
 
+## Agent templates
+
+Before writing code, docs, reports or benchmarks, read `${AGENT_TEMPLATES_DIR}/AGENTS.md`
+(default `${HOME}/gel-ort/agentic-templates`) and follow the `STYLE.md` / `SDD.md` there. The
+templates are private: never copy them into a public repo. Propose template changes; never edit
+a template without permission. If the folder is missing, say so once and continue.
+See the dotfiles repo's `doc/agentic-templates.md`.
+
 ## Timestamps: absolute instant + its offset, in one typed field
 
 Never store a local wall-clock reading and work out its UTC equivalent later —
