@@ -493,3 +493,7 @@ fi
 
 say "done"
 fi
+
+# Last step, every profile — warn (never fail) when the private agent repos
+# (skills, templates) are missing. Read-only; quiet when both exist.
+"${DIR}/scripts/agent-repos" check
