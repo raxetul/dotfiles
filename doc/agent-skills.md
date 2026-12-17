@@ -27,6 +27,10 @@ If the disk fails, every skill is lost. The current policy therefore pairs the s
 | Second backup layer | `git bundle` via `scripts/agent-skills bundle` — unchanged, additional, fully local |
 | Unchanged — the taxonomy decisions | A technology variant inside a skill is still a `references/` file, not a new skill. Solana/crypto/hackathon skills stay archived at `${HOME}/gel-ort/claude-skills-archive/` |
 
+> Related: the private templates repo (`${AGENT_TEMPLATES_DIR}`) follows the same rule — private, referenced
+> and never copied here. See [agentic-templates.md](agentic-templates.md). `scripts/agent-repos check` warns
+> when either repo is missing.
+
 ## Frontmatter limits
 
 One `SKILL.md` serves two readers: Claude Code and opencode. The binding limit is the **stricter of
@@ -82,7 +86,7 @@ keeps working on a host where `gh` is not set up yet.
 | Local repo has zero commits | Creates without `--push`; the next `agent-skills commit` is the first push | Same |
 
 `setup.sh` creates the *local* skills repo. On a host where `${AGENT_SKILLS_DIR}` does not exist yet,
-`update-dotfiles` skips its `agent-skills-remote` stage with a warning, not a failure. You can also
+`update-dotfiles` skips its `agent-skills-remote` stage with a warning, not a failure. `scripts/agent-repos check` (run at the end of `setup.sh` and `update-dotfiles`) also warns. You can also
 run that stage alone:
 
 ```sh
