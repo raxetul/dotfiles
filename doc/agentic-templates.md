@@ -27,12 +27,20 @@ Templates carry knowledge, like skills do. They stay private. This public repo n
 
 | Path (in the templates repo) | Purpose |
 | --- | --- |
-| `AGENTS.md` | Entry point. Agents read it first. |
-| `STYLE.md` | Writing and coding style rules. |
-| `SDD.md` | Spec-driven development rules. |
-| Template folders | Coding, docs, report and benchmark templates. |
+| `AGENTS.md` | Entry point. Rules for agents. Agents read it first. |
+| `STYLE.md` | The one coding style. Templates link to its rule IDs. |
+| `SDD.md` | Spec-driven development. Requirement analysis comes first. |
+| `spec/` | Requirements, analysis, feature spec, plan, tasks. |
+| `docs/` | Project docs: six pillars, runbook, how-to. |
+| `reports/` | Status, test, review, incident and benchmark reports. |
+| `benchmarks/` | Benchmark method, spec template, runnable sample. |
+| `web/` | Web stacks: NestJS, Spring Boot, React, Rust Loco. |
+| `devops/` | Docker, Kubernetes, Terraform, Ansible. Listed in the README; not on `main` yet. |
+| `embedded/` | Linux kernel, Zephyr, FreeRTOS, bare MCU, Yocto. Listed in the README; not on `main` yet. |
+| `patterns/` | Design patterns (strategy, factory, builder, ...). Planned. |
 
-The templates repo owns its own layout. This table is a summary. VERIFY THIS against the repo itself.
+The templates repo's `README.md` is the source of truth for its layout (DRY). This table is a summary only.
+When the two differ, the `README.md` wins.
 
 ## How agents use it
 
