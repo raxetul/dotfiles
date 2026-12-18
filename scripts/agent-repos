@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# scripts/agent-repos — check the two private agent repos every machine needs.
+#
+# Usage:
+#   scripts/agent-repos check     # warn (exit 0) when a repo is missing; silent when both exist
+#   scripts/agent-repos paths     # print the two resolved paths
+#
+# Env:
+#   AGENT_SKILLS_DIR      private skills repo    (default: ${HOME}/gel-ort/agent-skills)
+#   AGENT_TEMPLATES_DIR   private templates repo (default: ${HOME}/gel-ort/agentic-templates)
+#
+# Never an error: a new user without these repos still gets a working
+# dotfiles install, so `check` always exits 0. It needs no network and no
+# GitHub access. See doc/agentic-templates.md.
+set -euo pipefail
+
+AGENT_SKILLS_DIR="${AGENT_SKILLS_DIR:-${HOME}/gel-ort/agent-skills}"
+AGENT_TEMPLATES_DIR="${AGENT_TEMPLATES_DIR:-${HOME}/gel-ort/agentic-templates}"
+
+_is_repo() { git -C "$1" rev-parse --git-dir >/dev/null 2>&1; }
+
+# _warn_repo <name> <dir> <env-var> <purpose>
+_warn_repo() {
+  local name="$1" dir="$2" var="$3" purpose="$4" why
+  if [ ! -e "${dir}" ]; then
+    why="not found"
+  else
+    why="exists but is not a git repo"
+  fi
+  {
+    printf 'WARNING: %s repo %s: %s\n' "${name}" "${why}" "${dir}"
+    printf '  What it is for: %s\n' "${purpose}"
+    printf '  Set it up, either way:\n'
+    printf '    - clone your own private repo:  git clone <your-private-%s-url> "%s"\n' "${name}" "${dir}"
+    printf '    - or start a new private one:   git init "%s"  (then add a private remote)\n' "${dir}"
+    printf '  Already elsewhere? Export %s=<path> in your shell setup.\n' "${var}"
+  } >&2
+}
+
+cmd_check() {
+  if ! _is_repo "${AGENT_SKILLS_DIR}"; then
+    _warn_repo agent-skills "${AGENT_SKILLS_DIR}" AGENT_SKILLS_DIR \
+      "agent skills (private, shared by Claude Code and opencode). Agents work without them, with less know-how."
+  fi
+  if ! _is_repo "${AGENT_TEMPLATES_DIR}"; then
+    _warn_repo agentic-templates "${AGENT_TEMPLATES_DIR}" AGENT_TEMPLATES_DIR \
+      "coding, docs, report and benchmark templates plus STYLE.md, AGENTS.md, SDD.md (private). Agents read them first."
+  fi
+  return 0
+}
+
+case "${1:-check}" in
+  check) cmd_check ;;
+  paths) printf 'AGENT_SKILLS_DIR=%s\nAGENT_TEMPLATES_DIR=%s\n' "${AGENT_SKILLS_DIR}" "${AGENT_TEMPLATES_DIR}" ;;
+  -h|--help|help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) printf 'agent-repos: unknown command: %s\n' "$1" >&2; exit 2 ;;
+esac

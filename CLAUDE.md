@@ -364,6 +364,10 @@ See `.claude/commands/` for the full set. Quick map:
   the global `CLAUDE.md`'s Skills rule and `doc/agent-skills.md`). Its
   `description` scopes it to this repo so it stays dormant elsewhere.
 
+The private `${AGENT_TEMPLATES_DIR}` repo (templates, `STYLE.md`, `AGENTS.md`, `SDD.md`) follows the same rule:
+referenced from here, never copied in. `scripts/agent-repos check` warns when it or the skills repo is
+missing. See [doc/agentic-templates.md](doc/agentic-templates.md).
+
 ## Hooks
 
 - `pre-commit.sh` — wraps `lefthook run pre-commit`. The lefthook

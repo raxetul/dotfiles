@@ -134,7 +134,7 @@ kernel-native rules itself. `git` and conventional commits stay on.
 
 | Command | Layers on top of common |
 | --- | --- |
-| `/init-proj-backend` | `/backend-stack` + `/rfc9457`; layered handler→service→repository, injected config, versioned+validated API; migrations-only schema with paired seed data (frozen once released); UTC+zone-id time storage with DST-safe future wall-clock times |
+| `/init-proj-backend` | `/backend-stack` + `/rfc9457`; layered handler→service→repository, injected config, versioned+validated API; migrations-only schema with paired seed data (frozen once released); instant+offset time storage per the global Timestamps rule (DST-boundary tests) |
 | `/init-proj-frontend` | presentational/container split, centralized state, injectable API-client seam, accessibility |
 | `/init-proj-embedded-firmware` | MISRA C, mockable HAL seam, no dynamic allocation, host test harness (work projects add the company file's firmware section) |
 | `/init-proj-kernel-driver` | kernel coding style + checkpatch, Kbuild skeleton, GPL/SPDX, KUnit, mock at subsystem boundaries |
